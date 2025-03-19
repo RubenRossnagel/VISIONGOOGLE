@@ -1,0 +1,114 @@
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.exe
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.deps.json
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.runtimeconfig.json
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\VISIONGOOGLE\bin\Debug\net9.0-windows\Newtonsoft.Json.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.AssemblyReference.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.baml
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\App.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE_MarkupCompile.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.g.resources
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfoInputs.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfo.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.CoreCompileInputs.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGO.184F7ED1.Up2Date
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\refint\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.genruntimeconfig.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\obj\Debug\net9.0-windows\ref\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.exe
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.deps.json
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.runtimeconfig.json
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Newtonsoft.Json.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.AssemblyReference.cache
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.baml
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.g.cs
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\App.g.cs
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE_MarkupCompile.cache
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.g.resources
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfoInputs.cache
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfo.cs
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.CoreCompileInputs.cache
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGO.184F7ED1.Up2Date
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\refint\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.genruntimeconfig.cache
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\ref\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.CommonProtos.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.Gax.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.Gax.Grpc.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.Auth.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.Core.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Cloud.Vision.V1.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.LongRunning.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Protobuf.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Auth.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Core.Api.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Net.Client.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Net.Common.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Bcl.AsyncInterfaces.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Extensions.Logging.Abstractions.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Management.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\runtimes\win\lib\net7.0\System.Management.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Win32.SystemEvents.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Drawing.Common.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Private.Windows.Core.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\runtimes\win\lib\net9.0\Microsoft.Win32.SystemEvents.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Emgu.CV.dll
+C:\Users\Ruben\source\repos\1 09 03 25 VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE_Content.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.exe
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.deps.json
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.runtimeconfig.json
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Emgu.CV.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.CommonProtos.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.Gax.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Api.Gax.Grpc.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.Auth.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Apis.Core.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Cloud.Vision.V1.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.LongRunning.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Google.Protobuf.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Auth.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Core.Api.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Net.Client.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Grpc.Net.Common.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Bcl.AsyncInterfaces.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Extensions.Logging.Abstractions.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Microsoft.Win32.SystemEvents.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\Newtonsoft.Json.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Drawing.Common.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Private.Windows.Core.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\System.Management.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\runtimes\win\lib\net9.0\Microsoft.Win32.SystemEvents.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\bin\Debug\net9.0-windows\runtimes\win\lib\net7.0\System.Management.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.AssemblyReference.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.baml
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\MainWindow.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\App.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE_Content.g.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE_MarkupCompile.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.g.resources
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfoInputs.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.AssemblyInfo.cs
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.csproj.CoreCompileInputs.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGO.184F7ED1.Up2Date
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\refint\VISIONGOOGLE.dll
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.pdb
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\VISIONGOOGLE.genruntimeconfig.cache
+C:\Users\Ruben\source\repos\VISIONGOOGLE\VISIONGOOGLE\obj\Debug\net9.0-windows\ref\VISIONGOOGLE.dll
