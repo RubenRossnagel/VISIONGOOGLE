@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VISIONGOOGLE")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fbd5d11e2d35986f8bd3961067614066c78f176b")]
 [assembly: System.Reflection.AssemblyProductAttribute("VISIONGOOGLE")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VISIONGOOGLE")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

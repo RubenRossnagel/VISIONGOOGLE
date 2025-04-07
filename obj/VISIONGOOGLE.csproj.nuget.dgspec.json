@@ -63,6 +63,10 @@
               "target": "Package",
               "version": "[13.0.3, )"
             },
+            "OpenAI": {
+              "target": "Package",
+              "version": "[2.1.0, )"
+            },
             "System.Drawing.Common": {
               "target": "Package",
               "version": "[9.0.3, )"
