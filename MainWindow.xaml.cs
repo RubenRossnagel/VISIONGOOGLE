@@ -434,7 +434,7 @@ Texto extraído:
 
 
 
-                string apiKey = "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"; // Reemplazar con tu clave real
+                string apiKey = ""; // Reemplazar con tu clave real
                 string endpoint = "https://api.openai.com/v1/chat/completions";
 
                 using var httpClient = new HttpClient();
@@ -528,7 +528,7 @@ Texto extraído:
         private async Task ExtraerProductosConHttpClientSimple()
         {
             // --- Configuración ---
-            string apiKey = "AIzaSyCozZ0wSjZIJVDiflYid71f2d8aaCd21wU";
+            string apiKey = "";
             if (string.IsNullOrEmpty(apiKey))
             {
                 // Comenta/Descomenta esta línea si necesitas poner la key directamente (NO SEGURO)
