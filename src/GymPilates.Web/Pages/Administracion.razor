@@ -12,7 +12,7 @@
 <AuthGuard RequireAdmin="true">
     <div class="mb-4">
         <h1 class="h3 fw-bold mb-0">Panel de Administración</h1>
-        <p class="text-muted small mb-0">Gestión exclusiva para rol Admin: usuarios, sucursales y sincronización con Google Drive</p>
+        <p class="text-muted small mb-0">Gestión exclusiva para rol Admin: usuarios, sucursales y respaldos</p>
     </div>
 
     <AlertBanner Message="@_mensaje" IsError="@_esError" OnDismiss="() => _mensaje = null" />
@@ -29,8 +29,8 @@
             </button>
         </li>
         <li class="nav-item">
-            <button class="nav-link @(_tab == "drive" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "drive"'>
-                <i class="bi bi-cloud-arrow-up me-1"></i> Google Drive (Sheets) y Backups
+            <button class="nav-link @(_tab == "general" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "general"'>
+                <i class="bi bi-sliders me-1"></i> Estudio y Backups
             </button>
         </li>
     </ul>
@@ -226,9 +226,9 @@
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="pilates-card">
-                    <h2 class="h5 fw-bold mb-1"><i class="bi bi-google me-2 text-success"></i>Sincronización con Google Drive (Google Sheets)</h2>
+                    <h2 class="h5 fw-bold mb-1"><i class="bi bi-sliders me-2 text-success"></i>Datos del Estudio</h2>
                     <p class="small text-muted mb-3">
-                        Conectá una planilla de Google Sheets para que las 2 PCs de administración y cualquier celular compartan los mismos datos en tiempo real sin pagar servidor.
+                        Personalizá el nombre del estudio y el mensaje que aparece al pie de los comprobantes PDF.
                     </p>
 
                     <div class="mb-3">
@@ -240,45 +240,16 @@
                         <input class="form-control" @bind="_config.MensajePieComprobante" />
                     </div>
 
-                    <hr />
-
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Modo de almacenamiento activo</label>
-                        <select class="form-select" @bind="_config.ModoAlmacenamiento">
-                            <option value="@ConfiguracionSistema.ModoIndexedDb">IndexedDB Local (solo este navegador, sin internet)</option>
-                            <option value="@ConfiguracionSistema.ModoGoogleSheets">Google Sheets en Google Drive (compartido entre las 2 PCs)</option>
-                        </select>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">URL del Web App de Google Apps Script (HTTPS)</label>
-                        <input class="form-control" @bind="_config.GoogleSheetsWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Token de seguridad (API_TOKEN definido en Code.gs)</label>
-                        <input type="password" class="form-control" @bind="_config.GoogleSheetsApiToken" placeholder="Clave secreta configurada en tu planilla" />
-                    </div>
-
                     <div class="d-flex flex-wrap gap-2">
                         <button class="btn btn-brand" @onclick="GuardarConfigAsync">
                             <i class="bi bi-save me-1"></i> Guardar Configuración
-                        </button>
-                        <button class="btn btn-soft-brand" @onclick="ProbarConexionGoogleAsync" disabled="@_syncOcupado">
-                            <i class="bi bi-plug me-1"></i> Probar Conexión
-                        </button>
-                        <button class="btn btn-outline-success" @onclick="SubirLocalAGoogleAsync" disabled="@_syncOcupado">
-                            <i class="bi bi-cloud-upload me-1"></i> Subir Local a Drive
-                        </button>
-                        <button class="btn btn-outline-primary" @onclick="DescargarDeGoogleAsync" disabled="@_syncOcupado">
-                            <i class="bi bi-cloud-download me-1"></i> Descargar de Drive
                         </button>
                     </div>
                 </div>
             </div>
 
             <div class="col-lg-5">
-                <div class="pilates-card mb-3">
+                <div class="pilates-card">
                     <h2 class="h5 fw-bold mb-2"><i class="bi bi-download me-2 text-success"></i>Backup Manual JSON</h2>
                     <p class="small text-muted">
                         Descargá una copia completa de seguridad (sucursales, alumnos, grupos, pagos y asistencias) o restaurala en otra PC.
@@ -293,17 +264,6 @@
                         </label>
                     </div>
                 </div>
-
-                <div class="pilates-card" style="background:var(--bg-canvas);">
-                    <h3 class="h6 fw-bold mb-2"><i class="bi bi-book me-1 text-success"></i>Pasos para vincular Google Drive</h3>
-                    <ol class="small text-muted ps-3 mb-0">
-                        <li>Creá una planilla nueva en <strong>Google Sheets</strong> en tu Drive.</li>
-                        <li>Andá a <strong>Extensiones → Apps Script</strong> y pegá el archivo <code>docs/google-sheets/Code.gs</code> del repositorio.</li>
-                        <li>Cambiá <code>API_TOKEN</code> por una clave secreta tuya.</li>
-                        <li>Hacé clic en <strong>Implementar → Nueva implementación → Aplicación web</strong> (Ejecutar como: Yo, Acceso: Cualquier persona).</li>
-                        <li>Pegá la URL HTTPS y el token aquí, presioná <strong>Probar Conexión</strong> y luego <strong>Subir Local a Drive</strong>.</li>
-                    </ol>
-                </div>
             </div>
         </div>
     }
@@ -313,7 +273,6 @@
     private string _tab = "usuarios";
     private string? _mensaje;
     private bool _esError;
-    private bool _syncOcupado;
 
     private List<Usuario> _usuarios = [];
     private List<Sucursal> _sucursales = [];
@@ -441,60 +400,7 @@
     {
         await DataStoreManager.SaveConfigAsync(_config);
         _esError = false;
-        _mensaje = $"Configuración guardada. Proveedor activo: {DataStoreManager.ActiveProviderName}.";
-    }
-
-    private async Task ProbarConexionGoogleAsync()
-    {
-        _syncOcupado = true;
-        try
-        {
-            var (ok, msg) = await DataStoreManager.TestGoogleSheetsConnectionAsync(_config.GoogleSheetsWebAppUrl, _config.GoogleSheetsApiToken);
-            _esError = !ok;
-            _mensaje = msg;
-        }
-        finally
-        {
-            _syncOcupado = false;
-        }
-    }
-
-    private async Task SubirLocalAGoogleAsync()
-    {
-        _syncOcupado = true;
-        try
-        {
-            await DataStoreManager.SaveConfigAsync(_config);
-            var (ok, msg) = await DataStoreManager.SyncLocalToGoogleSheetsAsync();
-            _esError = !ok;
-            _mensaje = msg;
-        }
-        finally
-        {
-            _syncOcupado = false;
-        }
-    }
-
-    private async Task DescargarDeGoogleAsync()
-    {
-        _syncOcupado = true;
-        try
-        {
-            await DataStoreManager.SaveConfigAsync(_config);
-            var (ok, msg) = await DataStoreManager.PullGoogleSheetsToLocalAsync();
-            _esError = !ok;
-            _mensaje = msg;
-            if (ok)
-            {
-                SeedService.ResetInitializationFlag();
-                await SeedService.EnsureSeededAsync();
-                await CargarTodoAsync();
-            }
-        }
-        finally
-        {
-            _syncOcupado = false;
-        }
+        _mensaje = "Configuración guardada correctamente.";
     }
 
     private async Task ExportarBackupJsonAsync()
