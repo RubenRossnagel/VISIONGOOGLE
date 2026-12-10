@@ -1,0 +1,175 @@
+@page "/alumnos"
+@inject AtencionRapidaDniService AtencionService
+@inject IAlumnoRepository AlumnoRepo
+@inject IAuthService AuthService
+@inject IDataStoreManager DataStoreManager
+@inject IWhatsAppShareService WhatsAppService
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>Alumnos · Estudio Pilates</PageTitle>
+
+<AuthGuard>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-0">Padrón de Alumnos</h1>
+            <p class="text-muted small mb-0">Listado completo, estado de cuotas y acceso directo a cobros</p>
+        </div>
+        <a href="" class="btn btn-brand">
+            <i class="bi bi-person-plus me-1"></i> Cargar Alumno por DNI
+        </a>
+    </div>
+
+    <div class="pilates-card mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input class="form-control" placeholder="Filtrar por DNI, nombre o apellido..." @bind="_filtroTexto" @bind:event="oninput" />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" @bind="_filtroEstado">
+                    <option value="todos">Todos los estados (@_fichas.Count)</option>
+                    <option value="habilitados">Habilitados (@_fichas.Count(f => f.EstadoCuota.Estado == EstadoAlumno.Habilitado))</option>
+                    <option value="denegados">Acceso denegado / Vencidos (@_fichas.Count(f => f.EstadoCuota.Estado == EstadoAlumno.AccesoDenegado))</option>
+                </select>
+            </div>
+            <div class="col-md-2 text-md-end">
+                <button class="btn btn-outline-secondary w-100" @onclick="CargarAsync">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="pilates-card p-0 overflow-hidden">
+        @if (Filtrados.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-people display-5 d-block mb-2 opacity-50"></i>
+                No se encontraron alumnos con el filtro seleccionado.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-pilates table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>DNI</th>
+                            <th>Alumno</th>
+                            <th>Sucursal</th>
+                            <th>Grupos</th>
+                            <th>Estado Hoy</th>
+                            <th>Próx. Venc.</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in Filtrados)
+                        {
+                            var ok = f.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+                            <tr>
+                                <td class="fw-bold">@f.Alumno.Dni</td>
+                                <td>
+                                    <div class="fw-semibold">@f.Alumno.NombreCompleto</div>
+                                    @if (!string.IsNullOrWhiteSpace(f.Alumno.Telefono))
+                                    {
+                                        <div class="small text-muted">@f.Alumno.Telefono</div>
+                                    }
+                                </td>
+                                <td class="small">@f.SucursalNombre</td>
+                                <td class="small">
+                                    @if (f.EstadoCuota.GruposEvaluados.Count == 0)
+                                    {
+                                        <span class="text-muted">Sin grupos</span>
+                                    }
+                                    else
+                                    {
+                                        @string.Join(", ", f.EstadoCuota.GruposEvaluados.Select(g => g.NombreGrupo))
+                                    }
+                                </td>
+                                <td>
+                                    <span class="@(ok ? "badge-ok" : "badge-denied")">
+                                        @(ok ? "Alumno habilitado" : "Acceso denegado")
+                                    </span>
+                                </td>
+                                <td class="small fw-semibold">
+                                    @(f.EstadoCuota.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "-")
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-sm btn-soft-brand" @onclick="() => AbrirFicha(f.Alumno.Dni)">
+                                        <i class="bi bi-cash-coin me-1"></i>Ver / Cobrar
+                                    </button>
+                                    <button class="btn btn-sm btn-whatsapp ms-1" title="Enviar estado por WhatsApp" @onclick="() => EnviarWhatsAppAsync(f)">
+                                        <i class="bi bi-whatsapp"></i>
+                                    </button>
+                                    @if (AuthService.EsAdmin)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger ms-1" title="Eliminar alumno" @onclick="() => EliminarAlumnoAsync(f.Alumno.Id)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private List<FichaAlumnoDto> _fichas = [];
+    private string _filtroTexto = string.Empty;
+    private string _filtroEstado = "todos";
+
+    private List<FichaAlumnoDto> Filtrados => _fichas
+        .Where(f => _filtroEstado switch
+        {
+            "habilitados" => f.EstadoCuota.Estado == EstadoAlumno.Habilitado,
+            "denegados" => f.EstadoCuota.Estado == EstadoAlumno.AccesoDenegado,
+            _ => true
+        })
+        .Where(f => string.IsNullOrWhiteSpace(_filtroTexto) ||
+                    f.Alumno.Dni.Contains(_filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    f.Alumno.NombreCompleto.Contains(_filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarAsync();
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarAsync()
+    {
+        if (!AuthService.EstaAutenticado) return;
+        _fichas = await AtencionService.ListarFichasAsync(AuthService.SucursalActivaId);
+    }
+
+    private void AbrirFicha(string dni) => Nav.NavigateTo($"?dni={Uri.EscapeDataString(dni)}");
+
+    private async Task EnviarWhatsAppAsync(FichaAlumnoDto ficha)
+    {
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var msg = WhatsAppService.BuildRecordatorioAlumnoMessage(ficha, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(msg, ficha.Alumno.Telefono);
+    }
+
+    private async Task EliminarAlumnoAsync(string alumnoId)
+    {
+        await AlumnoRepo.DeleteAsync(alumnoId);
+        await CargarAsync();
+    }
+
+    public void Dispose() => AuthService.OnAuthChanged -= HandleAuthChanged;
+}

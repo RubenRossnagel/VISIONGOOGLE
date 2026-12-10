@@ -1,0 +1,276 @@
+@page "/grupos"
+@inject IGrupoRepository GrupoRepo
+@inject ISucursalRepository SucursalRepo
+@inject IInscripcionRepository InscripcionRepo
+@inject IAuthService AuthService
+@implements IDisposable
+
+<PageTitle>Grupos y Precios · Estudio Pilates</PageTitle>
+
+<AuthGuard>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-0">Grupos, Horarios y Precios</h1>
+            <p class="text-muted small mb-0">Configurá los planes de pilates por días de la semana, franja horaria y cuota mensual</p>
+        </div>
+        <button class="btn btn-brand" @onclick="NuevoGrupo">
+            <i class="bi bi-plus-circle me-1"></i> Nuevo Grupo / Plan
+        </button>
+    </div>
+
+    <AlertBanner Message="@_mensaje" IsError="@_esError" OnDismiss="() => _mensaje = null" />
+
+    @if (_editando is not null)
+    {
+        <div class="pilates-card mb-4 border-success">
+            <div class="pilates-card-header">
+                <h2 class="h5 fw-bold mb-0">@(_esNuevo ? "Crear Nuevo Grupo" : $"Editar {_editando.Nombre}")</h2>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => _editando = null">Cancelar</button>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Nombre del Grupo / Plan *</label>
+                    <input class="form-control" @bind="_editando.Nombre" placeholder="Ej: Grupo A - Pilates Reformer" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Sucursal *</label>
+                    <select class="form-select" @bind="_editando.SucursalId">
+                        @foreach (var s in _sucursales)
+                        {
+                            <option value="@s.Id">@s.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Precio Mensual (ARS) *</label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input type="number" class="form-control fw-bold" @bind="_editando.PrecioMensual" min="0" step="500" />
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label small fw-semibold d-block">Días de cursado *</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var dia in Enum.GetValues<DiaSemana>())
+                        {
+                            var sel = _editando.Dias.Contains(dia);
+                            <button type="button" class="day-chip @(sel ? "selected" : "")" @onclick="() => ToggleDia(dia)">
+                                @dia.ToNombreLargo()
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold">Hora Inicio</label>
+                    <input type="time" class="form-control" value="@_editando.HoraInicio" @onchange="e => _editando.HoraInicio = e.Value?.ToString() ?? _editando.HoraInicio" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold">Hora Fin</label>
+                    <input type="time" class="form-control" value="@_editando.HoraFin" @onchange="e => _editando.HoraFin = e.Value?.ToString() ?? _editando.HoraFin" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold">Cupo Máx.</label>
+                    <input type="number" class="form-control" @bind="_editando.CupoMaximo" min="1" placeholder="Opcional" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold">Color</label>
+                    <input type="color" class="form-control form-control-color w-100" @bind="_editando.ColorHex" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="chkGrupoActivo" @bind="_editando.Activo" />
+                        <label class="form-check-label fw-semibold small" for="chkGrupoActivo">Activo</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Descripción</label>
+                    <input class="form-control" @bind="_editando.Descripcion" placeholder="Ej: Nivel inicial, cupo reducido, camillas reformer" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button class="btn btn-outline-secondary" @onclick="() => _editando = null">Cancelar</button>
+                <button class="btn btn-brand px-4" @onclick="GuardarGrupoAsync">
+                    <i class="bi bi-check2-circle me-1"></i> Guardar Grupo
+                </button>
+            </div>
+        </div>
+    }
+
+    <div class="row g-3">
+        @foreach (var g in _grupos)
+        {
+            var cantInscriptos = _inscriptosPorGrupo.GetValueOrDefault(g.Id, 0);
+            <div class="col-md-6 col-xl-4">
+                <div class="pilates-card h-100 d-flex flex-column justify-content-between" style="border-top:4px solid @g.ColorHex;">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <span class="badge bg-light text-dark border mb-1">@ObtenerSucursal(g.SucursalId)</span>
+                                <h3 class="h5 fw-bold mb-0">@g.Nombre</h3>
+                            </div>
+                            <span class="@(g.Activo ? "badge-ok" : "badge-denied")">
+                                @(g.Activo ? "Activo" : "Pausado")
+                            </span>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(g.Descripcion))
+                        {
+                            <p class="small text-muted mb-2">@g.Descripcion</p>
+                        }
+
+                        <div class="p-2 px-3 rounded-3 mb-3" style="background:var(--bg-canvas);">
+                            <div class="small fw-semibold"><i class="bi bi-calendar3 me-1 text-success"></i>@g.FormatearDias()</div>
+                            <div class="small text-muted"><i class="bi bi-clock me-1"></i>@g.HoraInicio a @g.HoraFin hs</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <div>
+                            <div class="fs-4 fw-bold text-success">@g.PrecioMensual.ToString("C0", EsAr)</div>
+                            <div class="small text-muted">
+                                @cantInscriptos alumno(s) @(g.CupoMaximo.HasValue ? $"/ cupo {g.CupoMaximo}" : "")
+                            </div>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <button class="btn btn-sm btn-soft-brand" @onclick="() => EditarGrupo(g)">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            @if (AuthService.EsAdmin)
+                            {
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarGrupoAsync(g.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private static readonly CultureInfo EsAr = new("es-AR");
+
+    private List<Grupo> _grupos = [];
+    private List<Sucursal> _sucursales = [];
+    private Dictionary<string, int> _inscriptosPorGrupo = [];
+
+    private Grupo? _editando;
+    private bool _esNuevo;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarAsync();
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarAsync()
+    {
+        if (!AuthService.EstaAutenticado) return;
+        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
+        _grupos = (await GrupoRepo.GetAllAsync(AuthService.SucursalActivaId))
+            .OrderBy(g => g.Nombre)
+            .ToList();
+
+        var ins = await InscripcionRepo.GetAllAsync();
+        _inscriptosPorGrupo = ins.Where(i => i.Activa)
+            .GroupBy(i => i.GrupoId)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private void NuevoGrupo()
+    {
+        _esNuevo = true;
+        _editando = new Grupo
+        {
+            SucursalId = AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty,
+            Dias = [DiaSemana.Lunes, DiaSemana.Miercoles, DiaSemana.Viernes],
+            HoraInicio = "19:00",
+            HoraFin = "21:00",
+            PrecioMensual = 35000,
+            ColorHex = "#2D6A4F",
+            Activo = true
+        };
+    }
+
+    private void EditarGrupo(Grupo g)
+    {
+        _esNuevo = false;
+        _editando = new Grupo
+        {
+            Id = g.Id,
+            SucursalId = g.SucursalId,
+            Nombre = g.Nombre,
+            Descripcion = g.Descripcion,
+            PrecioMensual = g.PrecioMensual,
+            Dias = [.. g.Dias],
+            HoraInicio = g.HoraInicio,
+            HoraFin = g.HoraFin,
+            CupoMaximo = g.CupoMaximo,
+            ColorHex = g.ColorHex,
+            Activo = g.Activo,
+            FechaCreacionUtc = g.FechaCreacionUtc
+        };
+    }
+
+    private void ToggleDia(DiaSemana dia)
+    {
+        if (_editando is null) return;
+        if (_editando.Dias.Contains(dia))
+            _editando.Dias.Remove(dia);
+        else
+            _editando.Dias.Add(dia);
+    }
+
+    private async Task GuardarGrupoAsync()
+    {
+        if (_editando is null) return;
+        if (string.IsNullOrWhiteSpace(_editando.Nombre))
+        {
+            _esError = true;
+            _mensaje = "El nombre del grupo es obligatorio.";
+            return;
+        }
+        if (_editando.Dias.Count == 0)
+        {
+            _esError = true;
+            _mensaje = "Seleccioná al menos un día de la semana.";
+            return;
+        }
+
+        _editando.Nombre = _editando.Nombre.Trim();
+        _editando.Descripcion = _editando.Descripcion.Trim();
+        await GrupoRepo.UpsertAsync(_editando);
+
+        _esError = false;
+        _mensaje = $"Grupo '{_editando.Nombre}' guardado correctamente.";
+        _editando = null;
+        await CargarAsync();
+    }
+
+    private async Task EliminarGrupoAsync(string id)
+    {
+        await GrupoRepo.DeleteAsync(id);
+        _esError = false;
+        _mensaje = "Grupo eliminado.";
+        await CargarAsync();
+    }
+
+    private string ObtenerSucursal(string id) =>
+        _sucursales.FirstOrDefault(s => s.Id == id)?.Nombre ?? "-";
+
+    public void Dispose() => AuthService.OnAuthChanged -= HandleAuthChanged;
+}

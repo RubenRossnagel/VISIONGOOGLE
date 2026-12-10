@@ -1,0 +1,133 @@
+@page "/login"
+@layout PublicLayout
+@inject IAuthService AuthService
+@inject IDataStoreManager DataStoreManager
+@inject NavigationManager Nav
+
+<PageTitle>Iniciar Sesión · Estudio Pilates</PageTitle>
+
+<div class="login-shell">
+    <section class="login-hero">
+        <div>
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-4"
+                 style="background:rgba(255,255,255,0.14);font-size:0.85rem;font-weight:600;">
+                <i class="bi bi-flower1"></i>
+                <span>Plataforma WebAssembly Multi-Sucursal</span>
+            </div>
+            <h1 class="display-5 fw-bold mb-3">@_nombreGimnasio</h1>
+            <p class="lead mb-4" style="color:rgba(255,255,255,0.86);max-width:460px;">
+                Gestión ágil de alumnos, grupos, cuotas mensuales, control de acceso por DNI, reportes en PDF y sincronización con Google Drive.
+            </p>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <div class="p-3 rounded-4" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);">
+                <div class="fw-semibold mb-1"><i class="bi bi-door-open me-2"></i>¿Sos alumno o buscás la pantalla de ingreso?</div>
+                <p class="small mb-2" style="color:rgba(255,255,255,0.82);">
+                    Abrí la ventana de acceso por DNI para consultar tu estado de cuota y horarios sin iniciar sesión administrativa.
+                </p>
+                <a href="acceso" class="btn btn-light btn-sm fw-bold rounded-3" style="color:#1B4332;">
+                    <i class="bi bi-person-badge me-1"></i> Abrir Ventana de Acceso Alumnos
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="login-form-area">
+        <div class="login-card">
+            <div class="text-center mb-4">
+                <div class="boot-logo mb-3">
+                    <i class="bi bi-shield-lock"></i>
+                </div>
+                <h2 class="fw-bold mb-1">Acceso Administración</h2>
+                <p class="text-muted small mb-0">Ingresá tus credenciales para administrar el estudio</p>
+            </div>
+
+            <AlertBanner Message="@_error" IsError="true" OnDismiss="() => _error = null" />
+
+            <EditForm Model="_model" OnValidSubmit="IngresarAsync">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Usuario</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-person"></i></span>
+                        <input class="form-control border-start-0" @bind="_model.Usuario" placeholder="Ej: Admin" autocomplete="username" required />
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small">Contraseña</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-key"></i></span>
+                        <input type="@(_mostrarClave ? "text" : "password")" class="form-control border-start-0 border-end-0" @bind="_model.Password" placeholder="Ingresá tu clave" autocomplete="current-password" required />
+                        <button type="button" class="btn btn-outline-secondary border-start-0" style="border-color:var(--border-soft);" @onclick="() => _mostrarClave = !_mostrarClave">
+                            <i class="bi @(_mostrarClave ? "bi-eye-slash" : "bi-eye")"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-brand w-100 py-2 fs-6" disabled="@_cargando">
+                    @if (_cargando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                    }
+                    Ingresar al Panel
+                </button>
+            </EditForm>
+
+            <div class="mt-4 pt-3 border-top text-center">
+                <div class="small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>Acceso inicial: <strong>Admin</strong> / clave predeterminada configurada.
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+@code {
+    private readonly LoginFormModel _model = new();
+    private string? _error;
+    private bool _cargando;
+    private bool _mostrarClave;
+    private string _nombreGimnasio = "Estudio Pilates & Bienestar";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthService.EstaAutenticado)
+        {
+            Nav.NavigateTo("", replace: true);
+            return;
+        }
+
+        var cfg = await DataStoreManager.GetConfigAsync();
+        if (!string.IsNullOrWhiteSpace(cfg.NombreGimnasio))
+            _nombreGimnasio = cfg.NombreGimnasio;
+    }
+
+    private async Task IngresarAsync()
+    {
+        _error = null;
+        _cargando = true;
+        try
+        {
+            var res = await AuthService.LoginAsync(_model.Usuario, _model.Password);
+            if (res.Exito)
+            {
+                Nav.NavigateTo("", replace: true);
+            }
+            else
+            {
+                _error = res.Mensaje;
+            }
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private sealed class LoginFormModel
+    {
+        public string Usuario { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

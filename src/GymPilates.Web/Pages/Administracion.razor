@@ -1,0 +1,537 @@
+@page "/administracion"
+@using System.Text.Json
+@inject GestionUsuariosService GestionService
+@inject IUsuarioRepository UsuarioRepo
+@inject ISucursalRepository SucursalRepo
+@inject IDataStoreManager DataStoreManager
+@inject SeedDataService SeedService
+@inject IJSRuntime JS
+
+<PageTitle>Administración · Estudio Pilates</PageTitle>
+
+<AuthGuard RequireAdmin="true">
+    <div class="mb-4">
+        <h1 class="h3 fw-bold mb-0">Panel de Administración</h1>
+        <p class="text-muted small mb-0">Gestión exclusiva para rol Admin: usuarios, sucursales y sincronización con Google Drive</p>
+    </div>
+
+    <AlertBanner Message="@_mensaje" IsError="@_esError" OnDismiss="() => _mensaje = null" />
+
+    <ul class="nav nav-pills mb-4 gap-2">
+        <li class="nav-item">
+            <button class="nav-link @(_tab == "usuarios" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "usuarios"'>
+                <i class="bi bi-people-fill me-1"></i> Usuarios Administrativos
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_tab == "sucursales" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "sucursales"'>
+                <i class="bi bi-building me-1"></i> Sucursales (@_sucursales.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_tab == "drive" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "drive"'>
+                <i class="bi bi-cloud-arrow-up me-1"></i> Google Drive (Sheets) y Backups
+            </button>
+        </li>
+    </ul>
+
+    @if (_tab == "usuarios")
+    {
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="pilates-card">
+                    <h2 class="h5 fw-bold mb-3">
+                        @(_usuarioEditandoId is null ? "Nuevo Usuario Administrativo" : $"Editar Usuario: {_usrNombreUsuario}")
+                    </h2>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nombre de Usuario *</label>
+                        <input class="form-control" @bind="_usrNombreUsuario" disabled="@(_usuarioEditandoId is not null)" placeholder="Ej: recepcion_norte" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nombre Completo *</label>
+                        <input class="form-control" @bind="_usrNombreCompleto" placeholder="Ej: Sofía Recepción" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">
+                            @(_usuarioEditandoId is null ? "Contraseña *" : "Nueva Contraseña (dejar vacío para no cambiar)")
+                        </label>
+                        <input type="password" class="form-control" @bind="_usrPassword" placeholder="Mínimo 4 caracteres" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Rol</label>
+                        <select class="form-select" @bind="_usrRol">
+                            <option value="@RolUsuario.Operador">Operador / Recepción (solo alumnos, grupos, pagos e informes)</option>
+                            <option value="@RolUsuario.Admin">Administrador (acceso total)</option>
+                        </select>
+                    </div>
+
+                    @if (_usrRol == RolUsuario.Operador)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold d-block">Sucursales asignadas (vacío = todas)</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var s in _sucursales)
+                                {
+                                    var sel = _usrSucursales.Contains(s.Id);
+                                    <button type="button" class="day-chip @(sel ? "selected" : "")" @onclick="() => ToggleSucursalUsuario(s.Id)">
+                                        @s.Nombre
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if (_usuarioEditandoId is not null)
+                    {
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="chkUsrActivo" @bind="_usrActivo" />
+                            <label class="form-check-label small fw-semibold" for="chkUsrActivo">Usuario activo</label>
+                        </div>
+                    }
+
+                    <div class="d-flex gap-2 justify-content-end">
+                        @if (_usuarioEditandoId is not null)
+                        {
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="LimpiarFormUsuario">Cancelar</button>
+                        }
+                        <button class="btn btn-brand" @onclick="GuardarUsuarioAsync">
+                            <i class="bi bi-check2-circle me-1"></i> @(_usuarioEditandoId is null ? "Crear Usuario" : "Guardar Cambios")
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="pilates-card p-0 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table table-pilates align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Usuario</th>
+                                    <th>Rol</th>
+                                    <th>Sucursales</th>
+                                    <th>Estado</th>
+                                    <th class="text-end">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var u in _usuarios)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-bold">@u.NombreUsuario</div>
+                                            <div class="small text-muted">@u.NombreCompleto</div>
+                                        </td>
+                                        <td>
+                                            <span class="badge @(u.Rol == RolUsuario.Admin ? "bg-success" : "bg-secondary")">
+                                                @u.Rol
+                                            </span>
+                                        </td>
+                                        <td class="small">
+                                            @(u.Rol == RolUsuario.Admin || u.SucursalIds.Count == 0
+                                                ? "Todas"
+                                                : string.Join(", ", _sucursales.Where(s => u.SucursalIds.Contains(s.Id)).Select(s => s.Nombre)))
+                                        </td>
+                                        <td>
+                                            <span class="@(u.Activo ? "badge-ok" : "badge-denied")">@(u.Activo ? "Activo" : "Inactivo")</span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            @if (u.EsAdminProtegido)
+                                            {
+                                                <span class="badge bg-light text-dark border">
+                                                    <i class="bi bi-lock-fill text-success me-1"></i>Protegido
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-soft-brand" @onclick="() => SeleccionarUsuarioEdicion(u)" title="Editar o cambiar clave">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => EliminarUsuarioAsync(u.Id)" title="Eliminar">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_tab == "sucursales")
+    {
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="pilates-card">
+                    <h2 class="h5 fw-bold mb-3">@(_sucursalEditando.Id == string.Empty ? "Nueva Sucursal" : "Editar Sucursal")</h2>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nombre *</label>
+                        <input class="form-control" @bind="_sucursalEditando.Nombre" placeholder="Ej: Sucursal Palermo" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Dirección</label>
+                        <input class="form-control" @bind="_sucursalEditando.Direccion" placeholder="Ej: Av. Santa Fe 3200" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Teléfono</label>
+                        <input class="form-control" @bind="_sucursalEditando.Telefono" placeholder="Ej: 11-4455-6677" />
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="chkSucActiva" @bind="_sucursalEditando.Activa" />
+                        <label class="form-check-label small fw-semibold" for="chkSucActiva">Sucursal activa</label>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="NuevaSucursal">Limpiar</button>
+                        <button class="btn btn-brand" @onclick="GuardarSucursalAsync">
+                            <i class="bi bi-building-check me-1"></i> Guardar Sucursal
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="row g-3">
+                    @foreach (var s in _sucursales)
+                    {
+                        <div class="col-md-6">
+                            <div class="pilates-card h-100 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h3 class="h6 fw-bold mb-0">@s.Nombre</h3>
+                                        <span class="@(s.Activa ? "badge-ok" : "badge-denied")">@(s.Activa ? "Activa" : "Inactiva")</span>
+                                    </div>
+                                    <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>@(string.IsNullOrWhiteSpace(s.Direccion) ? "Sin dirección" : s.Direccion)</div>
+                                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(s.Telefono) ? "Sin teléfono" : s.Telefono)</div>
+                                </div>
+                                <div class="d-flex justify-content-end gap-1 mt-3 pt-2 border-top">
+                                    <button class="btn btn-sm btn-soft-brand" @onclick="() => EditarSucursal(s)"><i class="bi bi-pencil"></i></button>
+                                    @if (_sucursales.Count > 1)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarSucursalAsync(s.Id)"><i class="bi bi-trash"></i></button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="pilates-card">
+                    <h2 class="h5 fw-bold mb-1"><i class="bi bi-google me-2 text-success"></i>Sincronización con Google Drive (Google Sheets)</h2>
+                    <p class="small text-muted mb-3">
+                        Conectá una planilla de Google Sheets para que las 2 PCs de administración y cualquier celular compartan los mismos datos en tiempo real sin pagar servidor.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nombre del Estudio / Gimnasio</label>
+                        <input class="form-control" @bind="_config.NombreGimnasio" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pie de comprobantes PDF</label>
+                        <input class="form-control" @bind="_config.MensajePieComprobante" />
+                    </div>
+
+                    <hr />
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Modo de almacenamiento activo</label>
+                        <select class="form-select" @bind="_config.ModoAlmacenamiento">
+                            <option value="@ConfiguracionSistema.ModoIndexedDb">IndexedDB Local (solo este navegador, sin internet)</option>
+                            <option value="@ConfiguracionSistema.ModoGoogleSheets">Google Sheets en Google Drive (compartido entre las 2 PCs)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">URL del Web App de Google Apps Script (HTTPS)</label>
+                        <input class="form-control" @bind="_config.GoogleSheetsWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Token de seguridad (API_TOKEN definido en Code.gs)</label>
+                        <input type="password" class="form-control" @bind="_config.GoogleSheetsApiToken" placeholder="Clave secreta configurada en tu planilla" />
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-brand" @onclick="GuardarConfigAsync">
+                            <i class="bi bi-save me-1"></i> Guardar Configuración
+                        </button>
+                        <button class="btn btn-soft-brand" @onclick="ProbarConexionGoogleAsync" disabled="@_syncOcupado">
+                            <i class="bi bi-plug me-1"></i> Probar Conexión
+                        </button>
+                        <button class="btn btn-outline-success" @onclick="SubirLocalAGoogleAsync" disabled="@_syncOcupado">
+                            <i class="bi bi-cloud-upload me-1"></i> Subir Local a Drive
+                        </button>
+                        <button class="btn btn-outline-primary" @onclick="DescargarDeGoogleAsync" disabled="@_syncOcupado">
+                            <i class="bi bi-cloud-download me-1"></i> Descargar de Drive
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="pilates-card mb-3">
+                    <h2 class="h5 fw-bold mb-2"><i class="bi bi-download me-2 text-success"></i>Backup Manual JSON</h2>
+                    <p class="small text-muted">
+                        Descargá una copia completa de seguridad (sucursales, alumnos, grupos, pagos y asistencias) o restaurala en otra PC.
+                    </p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-brand" @onclick="ExportarBackupJsonAsync">
+                            <i class="bi bi-file-earmark-arrow-down me-1"></i> Descargar Backup Completo (.json)
+                        </button>
+                        <label class="btn btn-outline-secondary mb-0" style="cursor:pointer;">
+                            <i class="bi bi-file-earmark-arrow-up me-1"></i> Restaurar Backup (.json)
+                            <InputFile OnChange="ImportarBackupJsonAsync" accept=".json" style="display:none;" />
+                        </label>
+                    </div>
+                </div>
+
+                <div class="pilates-card" style="background:var(--bg-canvas);">
+                    <h3 class="h6 fw-bold mb-2"><i class="bi bi-book me-1 text-success"></i>Pasos para vincular Google Drive</h3>
+                    <ol class="small text-muted ps-3 mb-0">
+                        <li>Creá una planilla nueva en <strong>Google Sheets</strong> en tu Drive.</li>
+                        <li>Andá a <strong>Extensiones → Apps Script</strong> y pegá el archivo <code>docs/google-sheets/Code.gs</code> del repositorio.</li>
+                        <li>Cambiá <code>API_TOKEN</code> por una clave secreta tuya.</li>
+                        <li>Hacé clic en <strong>Implementar → Nueva implementación → Aplicación web</strong> (Ejecutar como: Yo, Acceso: Cualquier persona).</li>
+                        <li>Pegá la URL HTTPS y el token aquí, presioná <strong>Probar Conexión</strong> y luego <strong>Subir Local a Drive</strong>.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    }
+</AuthGuard>
+
+@code {
+    private string _tab = "usuarios";
+    private string? _mensaje;
+    private bool _esError;
+    private bool _syncOcupado;
+
+    private List<Usuario> _usuarios = [];
+    private List<Sucursal> _sucursales = [];
+    private ConfiguracionSistema _config = new();
+
+    // Form usuario
+    private string? _usuarioEditandoId;
+    private string _usrNombreUsuario = string.Empty;
+    private string _usrNombreCompleto = string.Empty;
+    private string _usrPassword = string.Empty;
+    private RolUsuario _usrRol = RolUsuario.Operador;
+    private HashSet<string> _usrSucursales = [];
+    private bool _usrActivo = true;
+
+    // Form sucursal
+    private Sucursal _sucursalEditando = new() { Id = string.Empty };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarTodoAsync();
+    }
+
+    private async Task CargarTodoAsync()
+    {
+        _usuarios = (await UsuarioRepo.GetAllAsync()).OrderByDescending(u => u.EsAdminProtegido).ThenBy(u => u.NombreUsuario).ToList();
+        _sucursales = (await SucursalRepo.GetAllAsync()).OrderBy(s => s.Nombre).ToList();
+        _config = await DataStoreManager.GetConfigAsync();
+    }
+
+    private void ToggleSucursalUsuario(string id)
+    {
+        if (!_usrSucursales.Add(id))
+            _usrSucursales.Remove(id);
+    }
+
+    private void SeleccionarUsuarioEdicion(Usuario u)
+    {
+        if (u.EsAdminProtegido) return;
+        _usuarioEditandoId = u.Id;
+        _usrNombreUsuario = u.NombreUsuario;
+        _usrNombreCompleto = u.NombreCompleto;
+        _usrPassword = string.Empty;
+        _usrRol = u.Rol;
+        _usrSucursales = u.SucursalIds.ToHashSet();
+        _usrActivo = u.Activo;
+    }
+
+    private void LimpiarFormUsuario()
+    {
+        _usuarioEditandoId = null;
+        _usrNombreUsuario = string.Empty;
+        _usrNombreCompleto = string.Empty;
+        _usrPassword = string.Empty;
+        _usrRol = RolUsuario.Operador;
+        _usrSucursales = [];
+        _usrActivo = true;
+    }
+
+    private async Task GuardarUsuarioAsync()
+    {
+        ResultadoOperacion res;
+        if (_usuarioEditandoId is null)
+        {
+            var r = await GestionService.CrearUsuarioAsync(_usrNombreUsuario, _usrNombreCompleto, _usrPassword, _usrRol, _usrSucursales.ToList());
+            res = new ResultadoOperacion(r.Exito, r.Mensaje);
+        }
+        else
+        {
+            res = await GestionService.ActualizarUsuarioAsync(_usuarioEditandoId, _usrNombreCompleto, _usrRol, _usrSucursales.ToList(), _usrActivo, _usrPassword);
+        }
+
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        if (res.Exito)
+        {
+            LimpiarFormUsuario();
+            await CargarTodoAsync();
+        }
+    }
+
+    private async Task EliminarUsuarioAsync(string id)
+    {
+        var res = await GestionService.EliminarUsuarioAsync(id);
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        await CargarTodoAsync();
+    }
+
+    private void NuevaSucursal() => _sucursalEditando = new Sucursal { Id = string.Empty, Activa = true };
+
+    private void EditarSucursal(Sucursal s) => _sucursalEditando = new Sucursal
+    {
+        Id = s.Id,
+        Nombre = s.Nombre,
+        Direccion = s.Direccion,
+        Telefono = s.Telefono,
+        Activa = s.Activa,
+        FechaCreacionUtc = s.FechaCreacionUtc
+    };
+
+    private async Task GuardarSucursalAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_sucursalEditando.Id))
+            _sucursalEditando.Id = Guid.NewGuid().ToString("N");
+
+        var res = await GestionService.GuardarSucursalAsync(_sucursalEditando);
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        if (res.Exito)
+        {
+            NuevaSucursal();
+            await CargarTodoAsync();
+        }
+    }
+
+    private async Task EliminarSucursalAsync(string id)
+    {
+        var res = await GestionService.EliminarSucursalAsync(id);
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        await CargarTodoAsync();
+    }
+
+    private async Task GuardarConfigAsync()
+    {
+        await DataStoreManager.SaveConfigAsync(_config);
+        _esError = false;
+        _mensaje = $"Configuración guardada. Proveedor activo: {DataStoreManager.ActiveProviderName}.";
+    }
+
+    private async Task ProbarConexionGoogleAsync()
+    {
+        _syncOcupado = true;
+        try
+        {
+            var (ok, msg) = await DataStoreManager.TestGoogleSheetsConnectionAsync(_config.GoogleSheetsWebAppUrl, _config.GoogleSheetsApiToken);
+            _esError = !ok;
+            _mensaje = msg;
+        }
+        finally
+        {
+            _syncOcupado = false;
+        }
+    }
+
+    private async Task SubirLocalAGoogleAsync()
+    {
+        _syncOcupado = true;
+        try
+        {
+            await DataStoreManager.SaveConfigAsync(_config);
+            var (ok, msg) = await DataStoreManager.SyncLocalToGoogleSheetsAsync();
+            _esError = !ok;
+            _mensaje = msg;
+        }
+        finally
+        {
+            _syncOcupado = false;
+        }
+    }
+
+    private async Task DescargarDeGoogleAsync()
+    {
+        _syncOcupado = true;
+        try
+        {
+            await DataStoreManager.SaveConfigAsync(_config);
+            var (ok, msg) = await DataStoreManager.PullGoogleSheetsToLocalAsync();
+            _esError = !ok;
+            _mensaje = msg;
+            if (ok)
+            {
+                SeedService.ResetInitializationFlag();
+                await SeedService.EnsureSeededAsync();
+                await CargarTodoAsync();
+            }
+        }
+        finally
+        {
+            _syncOcupado = false;
+        }
+    }
+
+    private async Task ExportarBackupJsonAsync()
+    {
+        var snap = await DataStoreManager.ExportBackupAsync();
+        var json = JsonSerializer.Serialize(snap, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+        await JS.InvokeVoidAsync("gymStorage.downloadTextFile", $"backup-pilates-{DateTime.Now:yyyyMMdd-HHmm}.json", json, "application/json;charset=utf-8");
+        _esError = false;
+        _mensaje = "Backup JSON descargado correctamente.";
+    }
+
+    private async Task ImportarBackupJsonAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 15 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            var snap = JsonSerializer.Deserialize<GymDatabaseSnapshot>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (snap is null)
+            {
+                _esError = true;
+                _mensaje = "El archivo JSON no tiene un formato válido.";
+                return;
+            }
+
+            await DataStoreManager.ImportBackupAsync(snap);
+            SeedService.ResetInitializationFlag();
+            await SeedService.EnsureSeededAsync();
+            await CargarTodoAsync();
+            _esError = false;
+            _mensaje = $"Backup restaurado: {snap.Alumnos.Count} alumnos y {snap.Pagos.Count} pagos cargados.";
+        }
+        catch (Exception ex)
+        {
+            _esError = true;
+            _mensaje = $"Error importando backup: {ex.Message}";
+        }
+    }
+}

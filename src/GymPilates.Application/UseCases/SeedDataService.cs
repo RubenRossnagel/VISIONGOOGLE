@@ -1,0 +1,102 @@
+using GymPilates.Application.Abstractions.Persistence;
+using GymPilates.Application.Abstractions.Services;
+using GymPilates.Domain.Entities;
+using GymPilates.Domain.Enums;
+
+namespace GymPilates.Application.UseCases;
+
+public sealed class SeedDataService(
+    ISucursalRepository sucursalRepo,
+    IUsuarioRepository usuarioRepo,
+    IGrupoRepository grupoRepo,
+    IPasswordHasher passwordHasher)
+{
+    public const string DefaultAdminPassword = "41419180";
+
+    private bool _initialized;
+
+    public async Task EnsureSeededAsync()
+    {
+        if (_initialized) return;
+
+        var sucursales = await sucursalRepo.GetAllAsync();
+        Sucursal sucursalPrincipal;
+
+        if (sucursales.Count == 0)
+        {
+            sucursalPrincipal = new Sucursal
+            {
+                Id = "suc-central",
+                Nombre = "Sucursal Central",
+                Direccion = "Av. Principal 100",
+                Telefono = "",
+                Activa = true
+            };
+            await sucursalRepo.UpsertAsync(sucursalPrincipal);
+        }
+        else
+        {
+            sucursalPrincipal = sucursales[0];
+        }
+
+        var usuarios = await usuarioRepo.GetAllAsync();
+        var adminExistente = usuarios.FirstOrDefault(u => u.EsAdminProtegido);
+        if (adminExistente is null)
+        {
+            var salt = passwordHasher.GenerateSalt();
+            var hash = await passwordHasher.HashAsync(DefaultAdminPassword, salt);
+
+            var admin = new Usuario
+            {
+                Id = "usr-admin-sistema",
+                NombreUsuario = Usuario.DefaultAdminUsername,
+                NombreCompleto = "Administrador Principal",
+                Salt = salt,
+                PasswordHash = hash,
+                Rol = RolUsuario.Admin,
+                SucursalIds = [],
+                Activo = true,
+                EsSistemaProtegido = true
+            };
+            await usuarioRepo.UpsertAsync(admin);
+        }
+
+        var grupos = await grupoRepo.GetAllAsync();
+        if (grupos.Count == 0)
+        {
+            await grupoRepo.UpsertAsync(new Grupo
+            {
+                Id = "grp-pilates-a",
+                SucursalId = sucursalPrincipal.Id,
+                Nombre = "Pilates Reformer - Grupo A",
+                Descripcion = "Nivel inicial e intermedio",
+                PrecioMensual = 38000m,
+                Dias = [DiaSemana.Lunes, DiaSemana.Martes, DiaSemana.Jueves],
+                HoraInicio = "19:00",
+                HoraFin = "21:00",
+                CupoMaximo = 12,
+                ColorHex = "#2D6A4F",
+                Activo = true
+            });
+
+            await grupoRepo.UpsertAsync(new Grupo
+            {
+                Id = "grp-pilates-b",
+                SucursalId = sucursalPrincipal.Id,
+                Nombre = "Pilates Mat & Stretching - Grupo B",
+                Descripcion = "Turno mañana · flexibilidad y postura",
+                PrecioMensual = 30000m,
+                Dias = [DiaSemana.Lunes, DiaSemana.Miercoles, DiaSemana.Viernes],
+                HoraInicio = "09:00",
+                HoraFin = "10:30",
+                CupoMaximo = 15,
+                ColorHex = "#52796F",
+                Activo = true
+            });
+        }
+
+        _initialized = true;
+    }
+
+    public void ResetInitializationFlag() => _initialized = false;
+}

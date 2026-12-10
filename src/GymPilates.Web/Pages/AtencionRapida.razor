@@ -1,0 +1,889 @@
+@page "/"
+@inject AtencionRapidaDniService AtencionService
+@inject RegistroPagoService PagoService
+@inject DashboardEstadisticasService EstadisticasService
+@inject IGrupoRepository GrupoRepo
+@inject ISucursalRepository SucursalRepo
+@inject IAuthService AuthService
+@inject IDataStoreManager DataStoreManager
+@inject IPdfExportService PdfService
+@inject IWhatsAppShareService WhatsAppService
+@implements IDisposable
+
+<PageTitle>Atención Rápida por DNI · Estudio Pilates</PageTitle>
+
+<AuthGuard>
+    <div class="dni-hero-card mb-4">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-5">
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2"
+                     style="background:rgba(255,255,255,0.16);font-size:0.78rem;font-weight:600;">
+                    <i class="bi bi-lightning-charge-fill"></i> Atención Rápida en Recepción
+                </div>
+                <h1 class="h3 fw-bold mb-1 text-white">Buscar o Registrar Alumno por DNI</h1>
+                <p class="mb-0 small" style="color:rgba(255,255,255,0.84);">
+                    Ingresá el DNI: si ya existe verás su estado, pagos e historial; si es nuevo lo cargás y cobrás en segundos.
+                </p>
+            </div>
+            <div class="col-lg-7">
+                <form @onsubmit="BuscarPorDniAsync" class="d-flex flex-column flex-sm-row gap-2">
+                    <input class="form-control dni-input-lg flex-grow-1"
+                           placeholder="Ingresá DNI del alumno (ej: 35123456)"
+                           inputmode="numeric"
+                           @bind="_dniBusqueda"
+                           @bind:event="oninput" />
+                    <button type="submit" class="btn btn-light btn-lg fw-bold px-4 rounded-4" style="color:#1B4332;" disabled="@_buscando">
+                        @if (_buscando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-search me-2"></i>
+                        }
+                        Buscar
+                    </button>
+                    @if (_fichaActual is not null || _mostrarAltaNueva)
+                    {
+                        <button type="button" class="btn btn-outline-light btn-lg rounded-4" @onclick="LimpiarBusqueda" title="Nueva búsqueda">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    }
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <AlertBanner Message="@_mensaje" IsError="@_esError" OnDismiss="() => _mensaje = null" />
+
+    @if (_fichaActual is null && !_mostrarAltaNueva)
+    {
+        @if (_resumenMes is not null)
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#E8F3EC;color:#2D6A4F;"><i class="bi bi-people-fill"></i></div>
+                        <div>
+                            <div class="kpi-value">@_resumenMes.TotalAlumnosActivos</div>
+                            <div class="kpi-label">Alumnos Activos</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#DCFCE7;color:#15803D;"><i class="bi bi-check-circle-fill"></i></div>
+                        <div>
+                            <div class="kpi-value">@_resumenMes.CantidadHabilitadosHoy</div>
+                            <div class="kpi-label">Habilitados Hoy</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#FDF0EE;color:#C85A53;"><i class="bi bi-exclamation-octagon-fill"></i></div>
+                        <div>
+                            <div class="kpi-value">@_resumenMes.CantidadAccesoDenegadoHoy</div>
+                            <div class="kpi-label">Cuota Vencida Hoy</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#FEF3C7;color:#B45309;"><i class="bi bi-cash-stack"></i></div>
+                        <div>
+                            <div class="kpi-value">@_resumenMes.RecaudacionTotalMes.ToString("C0", EsAr)</div>
+                            <div class="kpi-label">Recaudado Mes Actual</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="pilates-card">
+            <div class="pilates-card-header">
+                <div>
+                    <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-success"></i>Accesos Rápidos y Alumnos Recientes</h2>
+                    <span class="small text-muted">Tocá cualquier alumno para abrir su ficha y cobrar</span>
+                </div>
+                <a href="alumnos" class="btn btn-sm btn-soft-brand">Ver padrón completo</a>
+            </div>
+
+            @if (_ultimosAlumnos.Count == 0)
+            {
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-person-plus display-5 d-block mb-2 opacity-50"></i>
+                    <p class="mb-0">Todavía no hay alumnos cargados. Escribí un DNI arriba para dar de alta al primero.</p>
+                </div>
+            }
+            else
+            {
+                <div class="row g-2">
+                    @foreach (var item in _ultimosAlumnos.Take(6))
+                    {
+                        var ok = item.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+                        <div class="col-md-6 col-xl-4">
+                            <div class="p-3 rounded-4 border d-flex justify-content-between align-items-center gap-2 bg-white"
+                                 style="cursor:pointer;"
+                                 @onclick="() => AbrirFichaDesdeListaAsync(item.Alumno.Dni)">
+                                <div class="text-truncate">
+                                    <div class="fw-bold text-truncate">@item.Alumno.NombreCompleto</div>
+                                    <div class="small text-muted">DNI @item.Alumno.Dni · @item.SucursalNombre</div>
+                                </div>
+                                <span class="@(ok ? "badge-ok" : "badge-denied") flex-shrink-0">
+                                    @(ok ? "Habilitado" : "Vencido")
+                                </span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (_mostrarAltaNueva)
+    {
+        <div class="pilates-card">
+            <div class="pilates-card-header">
+                <div>
+                    <span class="badge rounded-pill mb-1" style="background:var(--brand-soft);color:var(--brand-dark);">Alumno Nuevo</span>
+                    <h2 class="h4 fw-bold mb-0">Cargar Alumno · DNI @_nuevoAlumno.Dni</h2>
+                    <span class="small text-muted">No se encontró este DNI. Completá los datos y asigná sus grupos.</span>
+                </div>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="LimpiarBusqueda">Cancelar</button>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">DNI *</label>
+                    <input class="form-control fw-bold" @bind="_nuevoAlumno.Dni" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Nombre *</label>
+                    <input class="form-control" @bind="_nuevoAlumno.Nombre" placeholder="Ej: Lucía" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Apellido *</label>
+                    <input class="form-control" @bind="_nuevoAlumno.Apellido" placeholder="Ej: Fernández" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">WhatsApp / Teléfono</label>
+                    <input class="form-control" @bind="_nuevoAlumno.Telefono" placeholder="Ej: 5491155667788" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Sucursal *</label>
+                    <select class="form-select" @bind="_nuevoAlumno.SucursalId">
+                        @foreach (var s in _sucursales)
+                        {
+                            <option value="@s.Id">@s.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Observaciones</label>
+                    <input class="form-control" @bind="_nuevoAlumno.Observaciones" placeholder="Ej: Lesión de rodilla, horario preferido" />
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <h3 class="h6 fw-bold mb-2"><i class="bi bi-calendar2-week me-1 text-success"></i>Seleccioná uno o varios grupos / planes</h3>
+            <div class="row g-2 mb-4">
+                @foreach (var g in _gruposDisponibles.Where(x => x.Activo))
+                {
+                    var selected = _nuevoAlumno.GrupoIds.Contains(g.Id);
+                    <div class="col-md-6 col-xl-4">
+                        <div class="group-select-card @(selected ? "selected" : "")" @onclick="() => ToggleGrupoNuevo(g.Id)">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-bold">@g.Nombre</div>
+                                    <div class="small text-muted">@g.FormatearHorarioCompleto()</div>
+                                    <div class="small text-muted">@ObtenerNombreSucursal(g.SucursalId)</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold text-success">@g.PrecioMensual.ToString("C0", EsAr)</div>
+                                    <i class="bi @(selected ? "bi-check-circle-fill text-success" : "bi-circle text-muted")"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="p-3 rounded-4 mb-4" style="background:var(--bg-canvas);border:1px solid var(--border-soft);">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="chkPagoInicial" @bind="_nuevoAlumno.RegistrarPagoInicial" />
+                    <label class="form-check-label fw-bold" for="chkPagoInicial">
+                        Registrar primer pago ahora (vence exactamente el mismo día del mes siguiente)
+                    </label>
+                </div>
+                @if (_nuevoAlumno.RegistrarPagoInicial)
+                {
+                    <div class="row g-3 mt-1 align-items-end">
+                        <div class="col-sm-4">
+                            <label class="form-label small fw-semibold">Fecha de pago</label>
+                            <input type="date" class="form-control" @bind="_nuevoAlumno.FechaPagoInicial" />
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label small fw-semibold">Método de pago</label>
+                            <select class="form-select" @bind="_nuevoAlumno.MetodoPagoInicial">
+                                @foreach (var m in Enum.GetValues<MetodoPago>())
+                                {
+                                    <option value="@m">@m.ToDisplay()</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="small text-muted">Próximo vencimiento calculado:</div>
+                            <div class="fw-bold text-success fs-5">@_nuevoAlumno.FechaPagoInicial.AddMonths(1).ToString("dd/MM/yyyy")</div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 justify-content-end">
+                <button class="btn btn-outline-secondary" @onclick="LimpiarBusqueda">Cancelar</button>
+                <button class="btn btn-brand px-4" @onclick="GuardarNuevoAlumnoAsync" disabled="@_guardando">
+                    <i class="bi bi-person-check me-2"></i>Guardar Alumno @(_nuevoAlumno.RegistrarPagoInicial ? "y Cobrar" : "")
+                </button>
+            </div>
+        </div>
+    }
+
+    @if (_fichaActual is not null)
+    {
+        var habilitado = _fichaActual.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="pilates-card mb-3">
+                    <div class="@(habilitado ? "status-banner-ok" : "status-banner-denied") mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <i class="bi @(habilitado ? "bi-check-circle-fill" : "bi-x-octagon-fill") fs-1"></i>
+                            <div>
+                                <div class="fw-bold fs-5 text-uppercase">
+                                    @(habilitado ? "Alumno habilitado" : "Acceso denegado")
+                                </div>
+                                <div class="small fw-semibold">
+                                    @(habilitado ? _fichaActual.EstadoCuota.Detalle : "Hablar con administración · " + _fichaActual.EstadoCuota.Detalle)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <h2 class="h4 fw-bold mb-1">@_fichaActual.Alumno.NombreCompleto</h2>
+                            <div class="small text-muted">
+                                <span class="me-3"><i class="bi bi-person-vcard me-1"></i>DNI: <strong>@_fichaActual.Alumno.Dni</strong></span>
+                                <span><i class="bi bi-building me-1"></i>@_fichaActual.SucursalNombre</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(_fichaActual.Alumno.Telefono))
+                            {
+                                <div class="small text-muted mt-1"><i class="bi bi-telephone me-1"></i>@_fichaActual.Alumno.Telefono</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_fichaActual.Alumno.Observaciones))
+                            {
+                                <div class="small text-muted mt-1"><i class="bi bi-chat-left-text me-1"></i>@_fichaActual.Alumno.Observaciones</div>
+                            }
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="AbrirEdicionAlumno">
+                            <i class="bi bi-pencil"></i> Editar
+                        </button>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button class="btn btn-brand flex-grow-1" @onclick="AbrirPanelCobro">
+                            <i class="bi bi-cash-coin me-1"></i> Registrar Pago
+                        </button>
+                        <button class="btn btn-whatsapp" @onclick="EnviarEstadoWhatsAppAsync" title="Enviar estado por WhatsApp">
+                            <i class="bi bi-whatsapp"></i>
+                        </button>
+                        <button class="btn btn-outline-dark" @onclick="DescargarFichaPdfAsync" title="Descargar Ficha en PDF">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </button>
+                    </div>
+
+                    <h3 class="h6 fw-bold text-muted text-uppercase mt-3 mb-2">Grupos y Vencimientos</h3>
+                    @if (_fichaActual.EstadoCuota.GruposEvaluados.Count == 0)
+                    {
+                        <div class="alert alert-warning small mb-0">Sin grupos activos. Tocá <strong>Editar</strong> para inscribir en un grupo.</div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var g in _fichaActual.EstadoCuota.GruposEvaluados)
+                            {
+                                <div class="p-3 rounded-4 border" style="border-left:5px solid @g.ColorHex !important;">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="fw-bold">@g.NombreGrupo</div>
+                                            <div class="small text-muted">@g.HorarioResumen</div>
+                                        </div>
+                                        <div class="fw-bold text-success">@g.PrecioMensual.ToString("C0", EsAr)</div>
+                                    </div>
+                                    <div class="mt-2">
+                                        <span class="@(g.EstaAlDia ? "badge-ok" : "badge-denied")">@g.EstadoTexto</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                @if (_mostrarPanelCobro)
+                {
+                    <div class="pilates-card mb-3 border-success">
+                        <div class="pilates-card-header">
+                            <h3 class="h5 fw-bold mb-0 text-success"><i class="bi bi-cash-stack me-2"></i>Registrar Pago de Cuota</h3>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => _mostrarPanelCobro = false">Cerrar</button>
+                        </div>
+
+                        @if (_itemsCobro.Count == 0)
+                        {
+                            <div class="alert alert-warning">Este alumno no tiene grupos asignados para cobrar.</div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column gap-2 mb-3">
+                                @foreach (var item in _itemsCobro)
+                                {
+                                    <div class="p-3 rounded-4 border d-flex flex-wrap align-items-center justify-content-between gap-2 @(item.Seleccionado ? "bg-light border-success" : "")">
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input" type="checkbox" @bind="item.Seleccionado" id="@($"chk-{item.GrupoId}")" />
+                                            <label class="form-check-label fw-bold" for="@($"chk-{item.GrupoId}")">
+                                                @item.NombreGrupo
+                                                <span class="d-block small text-muted fw-normal">Próx. vencimiento estimado: @CalcularVencimientoPrevisto(item).ToString("dd/MM/yyyy")</span>
+                                            </label>
+                                        </div>
+                                        <div class="input-group input-group-sm" style="width:150px;">
+                                            <span class="input-group-text">$</span>
+                                            <input type="number" class="form-control fw-bold" @bind="item.Monto" min="0" step="500" />
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-4">
+                                    <label class="form-label small fw-semibold">Fecha de pago</label>
+                                    <input type="date" class="form-control" @bind="_fechaPago" />
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label small fw-semibold">Método</label>
+                                    <select class="form-select" @bind="_metodoPago">
+                                        @foreach (var m in Enum.GetValues<MetodoPago>())
+                                        {
+                                            <option value="@m">@m.ToDisplay()</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label small fw-semibold">Observación</label>
+                                    <input class="form-control" @bind="_obsPago" placeholder="Opcional" />
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                                <div class="fs-5 fw-bold">
+                                    Total a cobrar: <span class="text-success">@_itemsCobro.Where(i => i.Seleccionado).Sum(i => i.Monto).ToString("C0", EsAr)</span>
+                                </div>
+                                <button class="btn btn-brand px-4" @onclick="ConfirmarPagoAsync" disabled="@_guardando">
+                                    <i class="bi bi-check2-circle me-1"></i> Confirmar Pago
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (_mostrarEdicionAlumno && _alumnoEditando is not null)
+                {
+                    <div class="pilates-card mb-3">
+                        <div class="pilates-card-header">
+                            <h3 class="h5 fw-bold mb-0"><i class="bi bi-pencil-square me-2"></i>Editar Datos y Grupos</h3>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => _mostrarEdicionAlumno = false">Cerrar</button>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">DNI</label>
+                                <input class="form-control" @bind="_alumnoEditando.Dni" />
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">Nombre</label>
+                                <input class="form-control" @bind="_alumnoEditando.Nombre" />
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">Apellido</label>
+                                <input class="form-control" @bind="_alumnoEditando.Apellido" />
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">Teléfono</label>
+                                <input class="form-control" @bind="_alumnoEditando.Telefono" />
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">Sucursal</label>
+                                <select class="form-select" @bind="_alumnoEditando.SucursalId">
+                                    @foreach (var s in _sucursales)
+                                    {
+                                        <option value="@s.Id">@s.Nombre</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold">Observaciones</label>
+                                <input class="form-control" @bind="_alumnoEditando.Observaciones" />
+                            </div>
+                        </div>
+
+                        <label class="form-label small fw-semibold">Grupos activos del alumno</label>
+                        <div class="row g-2 mb-3">
+                            @foreach (var g in _gruposDisponibles.Where(x => x.Activo))
+                            {
+                                var sel = _gruposEditandoIds.Contains(g.Id);
+                                <div class="col-md-6">
+                                    <div class="group-select-card @(sel ? "selected" : "")" @onclick="() => ToggleGrupoEdicion(g.Id)">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <div class="fw-bold small">@g.Nombre</div>
+                                                <div class="text-muted" style="font-size:0.75rem;">@g.FormatearHorarioCompleto()</div>
+                                            </div>
+                                            <i class="bi @(sel ? "bi-check-circle-fill text-success" : "bi-circle text-muted")"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="() => _mostrarEdicionAlumno = false">Cancelar</button>
+                            <button class="btn btn-brand btn-sm px-3" @onclick="GuardarEdicionAlumnoAsync">Guardar cambios</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="pilates-card">
+                    <ul class="nav nav-pills mb-3 gap-2">
+                        <li class="nav-item">
+                            <button class="nav-link @(_tabHistorial == "pagos" ? "active bg-success" : "text-dark bg-light")" @onclick='() => _tabHistorial = "pagos"'>
+                                <i class="bi bi-receipt me-1"></i> Historial de Pagos (@_fichaActual.HistorialPagos.Count)
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link @(_tabHistorial == "asistencias" ? "active bg-success" : "text-dark bg-light")" @onclick='() => _tabHistorial = "asistencias"'>
+                                <i class="bi bi-calendar-check me-1"></i> Asistencias (@_fichaActual.HistorialAsistencias.Count)
+                            </button>
+                        </li>
+                    </ul>
+
+                    @if (_tabHistorial == "pagos")
+                    {
+                        @if (_fichaActual.HistorialPagos.Count == 0)
+                        {
+                            <div class="text-center py-4 text-muted small">Todavía no hay pagos registrados para este alumno.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-pilates table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha Pago</th>
+                                            <th>Grupo</th>
+                                            <th>Monto</th>
+                                            <th>Vencimiento</th>
+                                            <th>Método</th>
+                                            <th class="text-end">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var p in _fichaActual.HistorialPagos)
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@p.Pago.FechaPago.ToString("dd/MM/yyyy")</td>
+                                                <td>
+                                                    <div>@p.NombreGrupo</div>
+                                                    <div class="small text-muted">por @p.Pago.RegistradoPorUsuario</div>
+                                                </td>
+                                                <td class="fw-bold text-success">@p.Pago.Monto.ToString("C0", EsAr)</td>
+                                                <td>@p.Pago.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                                <td><span class="badge bg-light text-dark border">@p.Pago.Metodo.ToDisplay()</span></td>
+                                                <td class="text-end text-nowrap">
+                                                    <button class="btn btn-sm btn-whatsapp" title="Enviar comprobante por WhatsApp" @onclick="() => EnviarComprobanteWhatsAppAsync(p)">
+                                                        <i class="bi bi-whatsapp"></i>
+                                                    </button>
+                                                    @if (AuthService.EsAdmin)
+                                                    {
+                                                        <button class="btn btn-sm btn-outline-danger ms-1" title="Eliminar pago" @onclick="() => EliminarPagoAsync(p.Pago.Id)">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        @if (_fichaActual.HistorialAsistencias.Count == 0)
+                        {
+                            <div class="text-center py-4 text-muted small">Sin asistencias registradas aún.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-pilates align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha y Hora</th>
+                                            <th>Resultado</th>
+                                            <th>Detalle</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var a in _fichaActual.HistorialAsistencias.Take(30))
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@a.FechaHoraLocal.ToString("dd/MM/yyyy HH:mm")</td>
+                                                <td>
+                                                    <span class="@(a.AccesoPermitido ? "badge-ok" : "badge-denied")">
+                                                        @(a.AccesoPermitido ? "Habilitado" : "Denegado")
+                                                    </span>
+                                                </td>
+                                                <td class="small text-muted">@a.Observacion</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</AuthGuard>
+
+@code {
+    [SupplyParameterFromQuery(Name = "dni")]
+    public string? QueryDni { get; set; }
+
+    private static readonly CultureInfo EsAr = new("es-AR");
+
+    private string _dniBusqueda = string.Empty;
+    private bool _buscando;
+    private bool _guardando;
+    private string? _mensaje;
+    private bool _esError;
+
+    private FichaAlumnoDto? _fichaActual;
+    private bool _mostrarAltaNueva;
+    private RegistroAlumnoRequest _nuevoAlumno = new();
+
+    private bool _mostrarPanelCobro;
+    private List<CobroGrupoVm> _itemsCobro = [];
+    private DateOnly _fechaPago = DateOnly.FromDateTime(DateTime.Today);
+    private MetodoPago _metodoPago = MetodoPago.Efectivo;
+    private string _obsPago = string.Empty;
+
+    private bool _mostrarEdicionAlumno;
+    private Alumno? _alumnoEditando;
+    private HashSet<string> _gruposEditandoIds = [];
+
+    private string _tabHistorial = "pagos";
+
+    private List<Sucursal> _sucursales = [];
+    private List<Grupo> _gruposDisponibles = [];
+    private List<FichaAlumnoDto> _ultimosAlumnos = [];
+    private ResumenInformeMensualDto? _resumenMes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarCatalogosYResumenAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(QueryDni) && QueryDni != _dniBusqueda)
+        {
+            _dniBusqueda = QueryDni;
+            await BuscarPorDniAsync();
+        }
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarCatalogosYResumenAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarCatalogosYResumenAsync()
+    {
+        if (!AuthService.EstaAutenticado) return;
+
+        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
+        _gruposDisponibles = await GrupoRepo.GetAllAsync(AuthService.SucursalActivaId);
+        _ultimosAlumnos = await AtencionService.ListarFichasAsync(AuthService.SucursalActivaId);
+        _resumenMes = await EstadisticasService.GenerarInformeMensualAsync(new FiltroInformeRequest
+        {
+            Anio = DateTime.Today.Year,
+            Mes = DateTime.Today.Month,
+            SucursalId = AuthService.SucursalActivaId
+        });
+    }
+
+    private async Task BuscarPorDniAsync()
+    {
+        _mensaje = null;
+        _mostrarPanelCobro = false;
+        _mostrarEdicionAlumno = false;
+
+        var dniNorm = Alumno.NormalizarDni(_dniBusqueda);
+        if (dniNorm.Length < 6)
+        {
+            _mensaje = "Ingresá un DNI válido (al menos 6 dígitos).";
+            _esError = true;
+            return;
+        }
+
+        _buscando = true;
+        try
+        {
+            var ficha = await AtencionService.BuscarFichaPorDniAsync(dniNorm);
+            if (ficha is not null)
+            {
+                _fichaActual = ficha;
+                _mostrarAltaNueva = false;
+            }
+            else
+            {
+                _fichaActual = null;
+                _mostrarAltaNueva = true;
+                _nuevoAlumno = new RegistroAlumnoRequest
+                {
+                    Dni = dniNorm,
+                    SucursalId = AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty,
+                    RegistrarPagoInicial = true,
+                    FechaPagoInicial = DateOnly.FromDateTime(DateTime.Today)
+                };
+            }
+        }
+        finally
+        {
+            _buscando = false;
+        }
+    }
+
+    private async Task AbrirFichaDesdeListaAsync(string dni)
+    {
+        _dniBusqueda = dni;
+        await BuscarPorDniAsync();
+    }
+
+    private void LimpiarBusqueda()
+    {
+        _dniBusqueda = string.Empty;
+        _fichaActual = null;
+        _mostrarAltaNueva = false;
+        _mostrarPanelCobro = false;
+        _mostrarEdicionAlumno = false;
+        _mensaje = null;
+    }
+
+    private void ToggleGrupoNuevo(string grupoId)
+    {
+        if (_nuevoAlumno.GrupoIds.Contains(grupoId))
+            _nuevoAlumno.GrupoIds.Remove(grupoId);
+        else
+            _nuevoAlumno.GrupoIds.Add(grupoId);
+    }
+
+    private async Task GuardarNuevoAlumnoAsync()
+    {
+        _guardando = true;
+        _mensaje = null;
+        try
+        {
+            var res = await AtencionService.RegistrarAlumnoAsync(_nuevoAlumno);
+            _esError = !res.Exito;
+            _mensaje = res.Mensaje;
+
+            if (res.Exito && res.Data is not null)
+            {
+                _fichaActual = res.Data;
+                _mostrarAltaNueva = false;
+                await CargarCatalogosYResumenAsync();
+            }
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void AbrirPanelCobro()
+    {
+        if (_fichaActual is null) return;
+        _mostrarEdicionAlumno = false;
+        _fechaPago = DateOnly.FromDateTime(DateTime.Today);
+        _metodoPago = MetodoPago.Efectivo;
+        _obsPago = string.Empty;
+
+        _itemsCobro = _fichaActual.EstadoCuota.GruposEvaluados
+            .Select(g => new CobroGrupoVm
+            {
+                GrupoId = g.GrupoId,
+                NombreGrupo = g.NombreGrupo,
+                Monto = g.PrecioMensual,
+                VencimientoActual = g.FechaVencimiento,
+                Seleccionado = !g.EstaAlDia
+            })
+            .ToList();
+
+        if (_itemsCobro.All(i => !i.Seleccionado) && _itemsCobro.Count > 0)
+            _itemsCobro[0].Seleccionado = true;
+
+        _mostrarPanelCobro = true;
+    }
+
+    private DateOnly CalcularVencimientoPrevisto(CobroGrupoVm item)
+    {
+        if (item.VencimientoActual.HasValue && _fechaPago < item.VencimientoActual.Value)
+            return item.VencimientoActual.Value.AddMonths(1);
+        return _fechaPago.AddMonths(1);
+    }
+
+    private async Task ConfirmarPagoAsync()
+    {
+        if (_fichaActual is null) return;
+        _guardando = true;
+        _mensaje = null;
+        try
+        {
+            var req = new RegistrarPagoRequest
+            {
+                AlumnoId = _fichaActual.Alumno.Id,
+                FechaPago = _fechaPago,
+                Metodo = _metodoPago,
+                Observaciones = _obsPago,
+                Grupos = _itemsCobro
+                    .Where(i => i.Seleccionado)
+                    .Select(i => new PagoGrupoItemRequest { GrupoId = i.GrupoId, Monto = i.Monto })
+                    .ToList()
+            };
+
+            var res = await PagoService.RegistrarPagosAsync(req);
+            _esError = !res.Exito;
+            _mensaje = res.Mensaje;
+
+            if (res.Exito)
+            {
+                _mostrarPanelCobro = false;
+                _fichaActual = await AtencionService.ObtenerFichaPorIdAsync(_fichaActual.Alumno.Id);
+                await CargarCatalogosYResumenAsync();
+            }
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void AbrirEdicionAlumno()
+    {
+        if (_fichaActual is null) return;
+        _mostrarPanelCobro = false;
+        var a = _fichaActual.Alumno;
+        _alumnoEditando = new Alumno
+        {
+            Id = a.Id,
+            Dni = a.Dni,
+            Nombre = a.Nombre,
+            Apellido = a.Apellido,
+            Telefono = a.Telefono,
+            Email = a.Email,
+            SucursalId = a.SucursalId,
+            Observaciones = a.Observaciones,
+            Activo = a.Activo,
+            FechaAltaUtc = a.FechaAltaUtc
+        };
+        _gruposEditandoIds = _fichaActual.InscripcionesActivas.Select(i => i.GrupoId).ToHashSet();
+        _mostrarEdicionAlumno = true;
+    }
+
+    private void ToggleGrupoEdicion(string grupoId)
+    {
+        if (!_gruposEditandoIds.Add(grupoId))
+            _gruposEditandoIds.Remove(grupoId);
+    }
+
+    private async Task GuardarEdicionAlumnoAsync()
+    {
+        if (_alumnoEditando is null) return;
+        var res = await AtencionService.ActualizarAlumnoYGruposAsync(_alumnoEditando, _gruposEditandoIds.ToList());
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        if (res.Exito && res.Data is not null)
+        {
+            _fichaActual = res.Data;
+            _mostrarEdicionAlumno = false;
+            await CargarCatalogosYResumenAsync();
+        }
+    }
+
+    private async Task EliminarPagoAsync(string pagoId)
+    {
+        if (_fichaActual is null) return;
+        var res = await PagoService.EliminarPagoAsync(pagoId);
+        _esError = !res.Exito;
+        _mensaje = res.Mensaje;
+        _fichaActual = await AtencionService.ObtenerFichaPorIdAsync(_fichaActual.Alumno.Id);
+        await CargarCatalogosYResumenAsync();
+    }
+
+    private async Task DescargarFichaPdfAsync()
+    {
+        if (_fichaActual is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        await PdfService.ExportFichaAlumnoAsync(_fichaActual, cfg.NombreGimnasio, cfg.MensajePieComprobante);
+    }
+
+    private async Task EnviarEstadoWhatsAppAsync()
+    {
+        if (_fichaActual is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var texto = WhatsAppService.BuildRecordatorioAlumnoMessage(_fichaActual, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(texto, _fichaActual.Alumno.Telefono);
+    }
+
+    private async Task EnviarComprobanteWhatsAppAsync(PagoHistorialItemDto item)
+    {
+        if (_fichaActual is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var texto = WhatsAppService.BuildComprobantePagoMessage(_fichaActual.Alumno, item.Pago, item.NombreGrupo, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(texto, _fichaActual.Alumno.Telefono);
+    }
+
+    private string ObtenerNombreSucursal(string sucursalId) =>
+        _sucursales.FirstOrDefault(s => s.Id == sucursalId)?.Nombre ?? "-";
+
+    public void Dispose()
+    {
+        AuthService.OnAuthChanged -= HandleAuthChanged;
+    }
+
+    private sealed class CobroGrupoVm
+    {
+        public string GrupoId { get; set; } = string.Empty;
+        public string NombreGrupo { get; set; } = string.Empty;
+        public decimal Monto { get; set; }
+        public DateOnly? VencimientoActual { get; set; }
+        public bool Seleccionado { get; set; }
+    }
+}

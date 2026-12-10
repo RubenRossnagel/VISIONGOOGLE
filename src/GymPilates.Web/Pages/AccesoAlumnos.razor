@@ -1,0 +1,231 @@
+@page "/acceso"
+@layout PublicLayout
+@inject ControlAccesoService ControlAcceso
+@inject ISucursalRepository SucursalRepo
+@inject IDataStoreManager DataStoreManager
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Control de Acceso · Estudio Pilates</PageTitle>
+
+<div class="kiosk-shell">
+    <div class="w-100 d-flex justify-content-between align-items-center mb-3" style="max-width:680px;">
+        <div class="d-flex align-items-center gap-2">
+            <span class="boot-logo" style="width:42px;height:42px;font-size:1.25rem;border-radius:12px;">
+                <i class="bi bi-flower1"></i>
+            </span>
+            <div>
+                <div class="fw-bold font-heading">@_nombreGimnasio</div>
+                <div class="small text-muted">Ventana de Acceso Alumnos</div>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            @if (_sucursales.Count > 1)
+            {
+                <select class="form-select form-select-sm" style="width:auto;" @bind="_sucursalSeleccionadaId">
+                    @foreach (var s in _sucursales)
+                    {
+                        <option value="@s.Id">@s.Nombre</option>
+                    }
+                </select>
+            }
+            <button class="btn btn-sm btn-outline-secondary rounded-3" @onclick="VolverAdminAsync">
+                <i class="bi bi-shield-lock me-1"></i> Panel Admin
+            </button>
+        </div>
+    </div>
+
+    <div class="kiosk-card">
+        @if (_ficha is null)
+        {
+            <div class="text-center mb-3">
+                <h1 class="h3 fw-bold mb-1">Ingresá tu DNI</h1>
+                <p class="text-muted mb-0">Consultá tus horarios y validá tu ingreso al estudio</p>
+            </div>
+
+            <AlertBanner Message="@_error" IsError="true" OnDismiss="() => _error = null" />
+
+            <form @onsubmit="ConsultarAsync">
+                <div class="input-group input-group-lg mb-3">
+                    <span class="input-group-text bg-light"><i class="bi bi-person-vcard fs-4 text-success"></i></span>
+                    <input class="form-control text-center fw-bold fs-3"
+                           style="letter-spacing:0.08em;"
+                           placeholder="Ej: 35123456"
+                           inputmode="numeric"
+                           @bind="_dniInput"
+                           @bind:event="oninput"
+                           autofocus />
+                    <button type="submit" class="btn btn-brand px-4" disabled="@_consultando">
+                        @if (_consultando)
+                        {
+                            <span class="spinner-border spinner-border-sm"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-arrow-right-circle fs-4"></i>
+                        }
+                    </button>
+                </div>
+            </form>
+
+            <div class="keypad-grid">
+                @foreach (var n in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9" })
+                {
+                    <button type="button" class="keypad-btn" @onclick="() => AgregarDigito(n)">@n</button>
+                }
+                <button type="button" class="keypad-btn text-danger" @onclick="LimpiarDni" title="Limpiar">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+                <button type="button" class="keypad-btn" @onclick='() => AgregarDigito("0")'>0</button>
+                <button type="button" class="keypad-btn" @onclick="BorrarDigito" title="Borrar">
+                    <i class="bi bi-backspace"></i>
+                </button>
+            </div>
+
+            <div class="text-center mt-4">
+                <button type="button" class="btn btn-brand btn-lg px-5" @onclick="ConsultarAsync" disabled="@_consultando">
+                    <i class="bi bi-check2-circle me-2"></i>Validar Ingreso
+                </button>
+            </div>
+        }
+        else
+        {
+            var habilitado = _ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+
+            <div class="@(habilitado ? "status-banner-ok" : "status-banner-denied") text-center mb-4">
+                <i class="bi @(habilitado ? "bi-check-circle-fill" : "bi-x-octagon-fill") display-3 d-block mb-2"></i>
+                <h2 class="fw-bold text-uppercase mb-1">
+                    @(habilitado ? "ALUMNO HABILITADO" : "ACCESO DENEGADO")
+                </h2>
+                <p class="fw-semibold fs-5 mb-1">
+                    @(habilitado ? "¡Bienvenido/a! Tu cuota está al día." : "Hablar con administración")
+                </p>
+                <div class="small opacity-75">@_ficha.EstadoCuota.Detalle</div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded-4 mb-3" style="background:var(--bg-canvas);border:1px solid var(--border-soft);">
+                <div>
+                    <div class="small text-muted">Alumno</div>
+                    <div class="fs-4 fw-bold font-heading">@_ficha.Alumno.NombreCompleto</div>
+                    <div class="small text-muted">DNI: @_ficha.Alumno.Dni · @_ficha.SucursalNombre</div>
+                </div>
+                @if (_ficha.EstadoCuota.ProximoVencimiento.HasValue)
+                {
+                    <div class="text-end">
+                        <div class="small text-muted">Próximo vencimiento</div>
+                        <div class="fs-5 fw-bold @(habilitado ? "text-success" : "text-danger")">
+                            @_ficha.EstadoCuota.ProximoVencimiento.Value.ToString("dd/MM/yyyy")
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <h3 class="h6 fw-bold text-muted text-uppercase mb-2">
+                <i class="bi bi-calendar2-week me-1"></i> Tu programa de días y horarios
+            </h3>
+
+            @if (_ficha.EstadoCuota.GruposEvaluados.Count == 0)
+            {
+                <div class="alert alert-warning rounded-3">No tenés grupos activos asignados. Consultá en recepción.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2 mb-4">
+                    @foreach (var g in _ficha.EstadoCuota.GruposEvaluados)
+                    {
+                        <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2"
+                             style="border-left:5px solid @g.ColorHex !important;">
+                            <div>
+                                <div class="fw-bold">@g.NombreGrupo</div>
+                                <div class="small text-muted"><i class="bi bi-clock me-1"></i>@g.HorarioResumen</div>
+                            </div>
+                            <span class="@(g.EstaAlDia ? "badge-ok" : "badge-denied")">
+                                @g.EstadoTexto
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="d-grid">
+                <button class="btn btn-brand btn-lg" @onclick="NuevaConsulta">
+                    <i class="bi bi-arrow-repeat me-2"></i>Siguiente Alumno
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string _dniInput = string.Empty;
+    private string? _error;
+    private bool _consultando;
+    private FichaAlumnoDto? _ficha;
+    private List<Sucursal> _sucursales = [];
+    private string? _sucursalSeleccionadaId;
+    private string _nombreGimnasio = "Estudio Pilates & Bienestar";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cfg = await DataStoreManager.GetConfigAsync();
+        if (!string.IsNullOrWhiteSpace(cfg.NombreGimnasio))
+            _nombreGimnasio = cfg.NombreGimnasio;
+
+        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
+        _sucursalSeleccionadaId = AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id;
+    }
+
+    private void AgregarDigito(string d)
+    {
+        if (_dniInput.Length < 10)
+            _dniInput += d;
+    }
+
+    private void BorrarDigito()
+    {
+        if (_dniInput.Length > 0)
+            _dniInput = _dniInput[..^1];
+    }
+
+    private void LimpiarDni()
+    {
+        _dniInput = string.Empty;
+        _error = null;
+    }
+
+    private async Task ConsultarAsync()
+    {
+        _error = null;
+        _consultando = true;
+        try
+        {
+            var res = await ControlAcceso.ValidarIngresoPorDniAsync(_dniInput, _sucursalSeleccionadaId, registrarAsistencia: true);
+            if (res.Exito && res.Data is not null)
+            {
+                _ficha = res.Data;
+            }
+            else
+            {
+                _error = res.Mensaje;
+            }
+        }
+        finally
+        {
+            _consultando = false;
+        }
+    }
+
+    private void NuevaConsulta()
+    {
+        _ficha = null;
+        _dniInput = string.Empty;
+        _error = null;
+    }
+
+    private async Task VolverAdminAsync()
+    {
+        await AuthService.LogoutAsync();
+        Nav.NavigateTo("login", replace: true);
+    }
+}

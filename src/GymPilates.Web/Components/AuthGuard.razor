@@ -1,0 +1,35 @@
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+@if (!AuthService.EstaAutenticado)
+{
+    <div class="d-flex justify-content-center align-items-center py-5">
+        <div class="spinner-border text-success" role="status"></div>
+    </div>
+}
+else if (RequireAdmin && !AuthService.EsAdmin)
+{
+    <div class="pilates-card text-center py-5">
+        <i class="bi bi-shield-exclamation display-4 text-danger"></i>
+        <h3 class="mt-3">Acceso restringido a Administrador</h3>
+        <p class="text-muted">Esta sección solo está habilitada para el usuario con rol Admin.</p>
+        <a href="" class="btn btn-brand mt-2">Volver a Atención Rápida</a>
+    </div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public bool RequireAdmin { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!AuthService.EstaAutenticado)
+        {
+            Nav.NavigateTo("login", replace: true);
+        }
+    }
+}

@@ -1,0 +1,253 @@
+﻿@inherits LayoutComponentBase
+@inject IAuthService AuthService
+@inject ISucursalRepository SucursalRepo
+@inject IDataStoreManager DataStoreManager
+@inject NavigationManager Nav
+@implements IDisposable
+
+@if (!AuthService.EstaAutenticado)
+{
+    @Body
+}
+else
+{
+    <div class="app-shell">
+        @if (_mobileDrawerOpen)
+        {
+            <div class="mobile-backdrop" @onclick="() => _mobileDrawerOpen = false"></div>
+        }
+
+        <aside class="app-sidebar @(_mobileDrawerOpen ? "mobile-open" : "")">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-icon">
+                    <i class="bi bi-flower1"></i>
+                </div>
+                <div>
+                    <h1>@_nombreGimnasio</h1>
+                    <span>Gestión Pilates · WASM</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav" @onclick="() => _mobileDrawerOpen = false">
+                <div class="sidebar-section-label">Recepción</div>
+                <NavLink class="sidebar-link" href="" Match="NavLinkMatch.All">
+                    <i class="bi bi-search-heart"></i>
+                    <span>Atención Rápida DNI</span>
+                </NavLink>
+                <button type="button" class="sidebar-link border-0 bg-transparent text-start w-100" @onclick="SolicitarModoAcceso">
+                    <i class="bi bi-person-badge"></i>
+                    <span>Ventana Acceso Alumnos</span>
+                </button>
+
+                <div class="sidebar-section-label">Gestión</div>
+                <NavLink class="sidebar-link" href="alumnos">
+                    <i class="bi bi-people"></i>
+                    <span>Alumnos</span>
+                </NavLink>
+                <NavLink class="sidebar-link" href="grupos">
+                    <i class="bi bi-calendar2-week"></i>
+                    <span>Grupos y Precios</span>
+                </NavLink>
+                <NavLink class="sidebar-link" href="pagos">
+                    <i class="bi bi-cash-coin"></i>
+                    <span>Historial de Pagos</span>
+                </NavLink>
+                <NavLink class="sidebar-link" href="informes">
+                    <i class="bi bi-bar-chart-line"></i>
+                    <span>Informes y Gráficos</span>
+                </NavLink>
+
+                @if (AuthService.EsAdmin)
+                {
+                    <div class="sidebar-section-label">Configuración Admin</div>
+                    <NavLink class="sidebar-link" href="administracion">
+                        <i class="bi bi-shield-lock"></i>
+                        <span>Admin, Sucursales y Drive</span>
+                    </NavLink>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="d-flex align-items-center justify-content-between px-2 mb-2">
+                    <div class="small">
+                        <div class="fw-bold text-white">@AuthService.UsuarioActual?.NombreCompleto</div>
+                        <div style="color:rgba(255,255,255,0.68);font-size:0.75rem;">
+                            @@@AuthService.UsuarioActual?.NombreUsuario · @(AuthService.EsAdmin ? "Administrador" : "Operador")
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-sm w-100 text-white" style="background:rgba(255,255,255,0.14);border-radius:10px;" @onclick="CerrarSesionAsync">
+                    <i class="bi bi-box-arrow-right me-1"></i> Cerrar sesión
+                </button>
+            </div>
+        </aside>
+
+        <div class="app-main">
+            <header class="app-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-light border d-lg-none" @onclick="() => _mobileDrawerOpen = !_mobileDrawerOpen" aria-label="Menú">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <label class="small text-muted fw-semibold d-none d-sm-inline mb-0">
+                            <i class="bi bi-building me-1"></i>Sucursal:
+                        </label>
+                        <select class="form-select form-select-sm" style="width:auto;min-width:165px;" value="@(AuthService.SucursalActivaId ?? "")" @onchange="CambiarSucursal">
+                            @if (AuthService.EsAdmin)
+                            {
+                                <option value="">Todas las sucursales</option>
+                            }
+                            @foreach (var s in _sucursalesPermitidas)
+                            {
+                                <option value="@s.Id">@s.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge rounded-pill d-none d-md-inline-flex align-items-center gap-1 px-3 py-2"
+                          style="background:#F3EFE8;color:#1E293B;font-weight:600;">
+                        <i class="bi @(DataStoreManager.ActiveProviderName.Contains("Google") ? "bi-cloud-check text-success" : "bi-hdd text-secondary")"></i>
+                        @DataStoreManager.ActiveProviderName
+                    </span>
+                    <button type="button" class="btn btn-sm btn-soft-brand d-none d-sm-inline-flex align-items-center gap-1" @onclick="SolicitarModoAcceso">
+                        <i class="bi bi-door-open"></i> Modo Acceso
+                    </button>
+                </div>
+            </header>
+
+            <main class="app-content">
+                @Body
+            </main>
+        </div>
+
+        <nav class="mobile-bottom-nav">
+            <NavLink class="mobile-bottom-link" href="" Match="NavLinkMatch.All">
+                <i class="bi bi-search-heart"></i>
+                <span>DNI</span>
+            </NavLink>
+            <NavLink class="mobile-bottom-link" href="alumnos">
+                <i class="bi bi-people"></i>
+                <span>Alumnos</span>
+            </NavLink>
+            <NavLink class="mobile-bottom-link" href="grupos">
+                <i class="bi bi-calendar2-week"></i>
+                <span>Grupos</span>
+            </NavLink>
+            <NavLink class="mobile-bottom-link" href="informes">
+                <i class="bi bi-bar-chart-line"></i>
+                <span>Informes</span>
+            </NavLink>
+            <button type="button" class="mobile-bottom-link border-0 bg-transparent" @onclick="SolicitarModoAcceso">
+                <i class="bi bi-person-badge"></i>
+                <span>Acceso</span>
+            </button>
+        </nav>
+
+        @if (_mostrarModalAcceso)
+        {
+            <div class="modal fade show d-block" tabindex="-1" style="background:rgba(15, 23, 42, 0.55);backdrop-filter:blur(3px);" @onclick="() => _mostrarModalAcceso = false">
+                <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+                    <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+                        <div class="modal-header border-0 pb-0 pt-4 px-4">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="boot-logo" style="width:42px;height:42px;font-size:1.25rem;border-radius:12px;">
+                                    <i class="bi bi-shield-lock"></i>
+                                </span>
+                                <h5 class="modal-title fw-bold mb-0">Pasar a Ventana de Acceso</h5>
+                            </div>
+                            <button type="button" class="btn-close" @onclick="() => _mostrarModalAcceso = false"></button>
+                        </div>
+                        <div class="modal-body px-4 py-3">
+                            <p class="mb-2">
+                                Vas a abrir la <strong>Ventana de Acceso para Alumnos</strong> (consulta por DNI).
+                            </p>
+                            <div class="alert alert-warning small rounded-3 mb-0 d-flex align-items-start gap-2">
+                                <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                                <span>
+                                    Por seguridad, se cerrará tu sesión administrativa actual. <strong>Si luego querés volver al Panel Admin, vas a tener que iniciar sesión nuevamente.</strong>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 px-4 pb-4 pt-2">
+                            <button type="button" class="btn btn-outline-secondary rounded-3" @onclick="() => _mostrarModalAcceso = false">
+                                Cancelar
+                            </button>
+                            <button type="button" class="btn btn-brand rounded-3 px-4" @onclick="ConfirmarIrAccesoAsync">
+                                <i class="bi bi-door-open me-1"></i> Entrar a Acceso
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _mobileDrawerOpen;
+    private bool _mostrarModalAcceso;
+    private List<Sucursal> _sucursalesPermitidas = [];
+    private string _nombreGimnasio = "Estudio Pilates";
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarCabeceraAsync();
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarCabeceraAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarCabeceraAsync()
+    {
+        var cfg = await DataStoreManager.GetConfigAsync();
+        _nombreGimnasio = string.IsNullOrWhiteSpace(cfg.NombreGimnasio) ? "Estudio Pilates" : cfg.NombreGimnasio;
+
+        if (!AuthService.EstaAutenticado) return;
+
+        var todas = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
+        if (AuthService.EsAdmin || AuthService.UsuarioActual?.SucursalIds.Count == 0)
+        {
+            _sucursalesPermitidas = todas;
+        }
+        else
+        {
+            var ids = AuthService.UsuarioActual!.SucursalIds;
+            _sucursalesPermitidas = todas.Where(s => ids.Contains(s.Id)).ToList();
+        }
+    }
+
+    private void CambiarSucursal(ChangeEventArgs e)
+    {
+        AuthService.SetSucursalActiva(e.Value?.ToString());
+    }
+
+    private void SolicitarModoAcceso()
+    {
+        _mobileDrawerOpen = false;
+        _mostrarModalAcceso = true;
+    }
+
+    private async Task ConfirmarIrAccesoAsync()
+    {
+        _mostrarModalAcceso = false;
+        await AuthService.LogoutAsync();
+        Nav.NavigateTo("acceso", replace: true);
+    }
+
+    private async Task CerrarSesionAsync()
+    {
+        await AuthService.LogoutAsync();
+        Nav.NavigateTo("login");
+    }
+
+    public void Dispose()
+    {
+        AuthService.OnAuthChanged -= HandleAuthChanged;
+    }
+}

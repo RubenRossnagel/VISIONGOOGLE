@@ -1,0 +1,17 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+TestResults/
+release/
+publish/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

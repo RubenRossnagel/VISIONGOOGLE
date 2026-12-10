@@ -1,0 +1,170 @@
+@page "/pagos"
+@inject IPagoRepository PagoRepo
+@inject IAlumnoRepository AlumnoRepo
+@inject IGrupoRepository GrupoRepo
+@inject IAuthService AuthService
+@inject IDataStoreManager DataStoreManager
+@inject IWhatsAppShareService WhatsAppService
+@implements IDisposable
+
+<PageTitle>Historial de Pagos · Estudio Pilates</PageTitle>
+
+<AuthGuard>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-0">Historial General de Pagos</h1>
+            <p class="text-muted small mb-0">Todos los cobros registrados con fecha de vencimiento y método</p>
+        </div>
+        <a href="" class="btn btn-brand">
+            <i class="bi bi-cash-coin me-1"></i> Nuevo Cobro por DNI
+        </a>
+    </div>
+
+    <div class="pilates-card mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold">Mes</label>
+                <select class="form-select" @bind="_mes">
+                    <option value="0">Todos los meses</option>
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m">@CultureInfo.CurrentCulture.TextInfo.ToTitleCase(new DateTime(2026, m, 1).ToString("MMMM", EsAr))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold">Año</label>
+                <input type="number" class="form-control" @bind="_anio" min="2024" max="2035" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Buscar alumno o grupo</label>
+                <input class="form-control" @bind="_busqueda" @bind:event="oninput" placeholder="DNI, nombre o grupo..." />
+            </div>
+            <div class="col-md-3 text-md-end">
+                <div class="small text-muted">Total filtrado</div>
+                <div class="fs-4 fw-bold text-success">@PagosFiltrados.Sum(x => x.Pago.Monto).ToString("C0", EsAr)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pilates-card p-0 overflow-hidden">
+        @if (PagosFiltrados.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">No hay pagos registrados para el filtro seleccionado.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-pilates table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Fecha Pago</th>
+                            <th>Alumno</th>
+                            <th>Grupo</th>
+                            <th>Monto</th>
+                            <th>Vencimiento</th>
+                            <th>Método</th>
+                            <th class="text-end">Comprobante</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in PagosFiltrados)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@item.Pago.FechaPago.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="fw-semibold">@item.AlumnoNombre</div>
+                                    <div class="small text-muted">DNI @item.AlumnoDni</div>
+                                </td>
+                                <td class="small">@item.GrupoNombre</td>
+                                <td class="fw-bold text-success">@item.Pago.Monto.ToString("C0", EsAr)</td>
+                                <td class="small">@item.Pago.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                <td><span class="badge bg-light text-dark border">@item.Pago.Metodo.ToDisplay()</span></td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-whatsapp" @onclick="() => ReenviarComprobanteAsync(item)">
+                                        <i class="bi bi-whatsapp me-1"></i>WhatsApp
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private static readonly CultureInfo EsAr = new("es-AR");
+
+    private int _mes = DateTime.Today.Month;
+    private int _anio = DateTime.Today.Year;
+    private string _busqueda = string.Empty;
+
+    private List<PagoRowVm> _todos = [];
+
+    private List<PagoRowVm> PagosFiltrados => _todos
+        .Where(x => x.Pago.FechaPago.Year == _anio && (_mes == 0 || x.Pago.FechaPago.Month == _mes))
+        .Where(x => string.IsNullOrWhiteSpace(_busqueda) ||
+                    x.AlumnoNombre.Contains(_busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    x.AlumnoDni.Contains(_busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    x.GrupoNombre.Contains(_busqueda.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarAsync();
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarAsync()
+    {
+        if (!AuthService.EstaAutenticado) return;
+        var pagos = await PagoRepo.GetAllAsync(AuthService.SucursalActivaId);
+        var alumnos = (await AlumnoRepo.GetAllAsync()).ToDictionary(a => a.Id);
+        var grupos = (await GrupoRepo.GetAllAsync()).ToDictionary(g => g.Id);
+
+        _todos = pagos
+            .OrderByDescending(p => p.FechaPago)
+            .ThenByDescending(p => p.FechaRegistroUtc)
+            .Select(p =>
+            {
+                alumnos.TryGetValue(p.AlumnoId, out var alu);
+                grupos.TryGetValue(p.GrupoId, out var grp);
+                return new PagoRowVm
+                {
+                    Pago = p,
+                    Alumno = alu,
+                    AlumnoNombre = alu?.NombreCompleto ?? "Alumno eliminado",
+                    AlumnoDni = alu?.Dni ?? "-",
+                    GrupoNombre = grp?.Nombre ?? "Grupo eliminado"
+                };
+            })
+            .ToList();
+    }
+
+    private async Task ReenviarComprobanteAsync(PagoRowVm row)
+    {
+        if (row.Alumno is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var msg = WhatsAppService.BuildComprobantePagoMessage(row.Alumno, row.Pago, row.GrupoNombre, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(msg, row.Alumno.Telefono);
+    }
+
+    public void Dispose() => AuthService.OnAuthChanged -= HandleAuthChanged;
+
+    private sealed class PagoRowVm
+    {
+        public required Pago Pago { get; init; }
+        public Alumno? Alumno { get; init; }
+        public string AlumnoNombre { get; init; } = string.Empty;
+        public string AlumnoDni { get; init; } = string.Empty;
+        public string GrupoNombre { get; init; } = string.Empty;
+    }
+}

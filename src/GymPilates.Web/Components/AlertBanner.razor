@@ -1,0 +1,16 @@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div class="alert @(IsError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between rounded-3 shadow-sm mb-3" role="alert">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi @(IsError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+            <span>@Message</span>
+        </div>
+        <button type="button" class="btn-close btn-sm" @onclick="OnDismiss"></button>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public bool IsError { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+}

@@ -1,0 +1,394 @@
+@page "/informes"
+@inject DashboardEstadisticasService EstadisticasService
+@inject AtencionRapidaDniService AtencionService
+@inject IGrupoRepository GrupoRepo
+@inject ISucursalRepository SucursalRepo
+@inject IAuthService AuthService
+@inject IDataStoreManager DataStoreManager
+@inject IChartInteropService ChartService
+@inject IPdfExportService PdfService
+@inject IWhatsAppShareService WhatsAppService
+@implements IAsyncDisposable
+
+<PageTitle>Informes y Gráficos · Estudio Pilates</PageTitle>
+
+<AuthGuard>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-0">Informes y Estadísticas</h1>
+            <p class="text-muted small mb-0">Seguimiento de cuotas pagas, deudores, recaudación y asistencias con exportación PDF y WhatsApp</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-whatsapp" @onclick="CompartirWhatsAppAsync" disabled="@(_informe is null)">
+                <i class="bi bi-whatsapp me-1"></i> Compartir por WhatsApp
+            </button>
+            <button class="btn btn-brand" @onclick="ExportarPdfPagosAsync" disabled="@(_informe is null)">
+                <i class="bi bi-file-earmark-pdf me-1"></i> PDF Pagos
+            </button>
+            <button class="btn btn-outline-dark" @onclick="ExportarPdfAsistenciasAsync" disabled="@(_informe is null)">
+                <i class="bi bi-file-earmark-bar-graph me-1"></i> PDF Asistencias
+            </button>
+        </div>
+    </div>
+
+    <div class="pilates-card mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold">Mes</label>
+                <select class="form-select" @bind="_filtro.Mes" @bind:after="CargarInformeAsync">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m">@CultureInfo.CurrentCulture.TextInfo.ToTitleCase(new DateTime(2026, m, 1).ToString("MMMM", EsAr))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold">Año</label>
+                <input type="number" class="form-control" @bind="_filtro.Anio" @bind:after="CargarInformeAsync" min="2024" max="2035" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Grupo</label>
+                <select class="form-select" @bind="_filtro.GrupoId" @bind:after="CargarInformeAsync">
+                    <option value="">Todos los grupos</option>
+                    @foreach (var g in _grupos)
+                    {
+                        <option value="@g.Id">@g.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-soft-brand w-100" @onclick="CargarInformeAsync">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Actualizar Informe
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (_informe is not null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="background:#DCFCE7;color:#15803D;"><i class="bi bi-check2-all"></i></div>
+                    <div>
+                        <div class="kpi-value">@_informe.CantidadPagaronEnMes</div>
+                        <div class="kpi-label">Pagaron en el Mes</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="background:#FDF0EE;color:#C85A53;"><i class="bi bi-hourglass-split"></i></div>
+                    <div>
+                        <div class="kpi-value">@_informe.CantidadFaltaPagar</div>
+                        <div class="kpi-label">Falta Pagar en el Mes</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="background:#FEF3C7;color:#B45309;"><i class="bi bi-currency-dollar"></i></div>
+                    <div>
+                        <div class="kpi-value">@_informe.RecaudacionTotalMes.ToString("C0", EsAr)</div>
+                        <div class="kpi-label">Recaudación del Mes</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="background:#E8F3EC;color:#2D6A4F;"><i class="bi bi-person-check"></i></div>
+                    <div>
+                        <div class="kpi-value">@_informe.AsistenciasPermitidasMes</div>
+                        <div class="kpi-label">Asistencias Habilitadas (@_informe.AsistenciasDenegadasMes deneg.)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-lg-4">
+                <div class="pilates-card h-100">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-pie-chart me-1 text-success"></i>Pagaron vs. Falta Pagar</h2>
+                    <div class="chart-box">
+                        <canvas id="chartPagosEstado"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="pilates-card h-100">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-bar-chart me-1 text-success"></i>Recaudación por Grupo</h2>
+                    <div class="chart-box">
+                        <canvas id="chartRecaudacionGrupos"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="pilates-card h-100">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-activity me-1 text-success"></i>Asistencias por Día</h2>
+                    <div class="chart-box">
+                        <canvas id="chartAsistenciasDia"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pilates-card">
+            <ul class="nav nav-pills mb-3 gap-2">
+                <li class="nav-item">
+                    <button class="nav-link @(_tab == "pendientes" ? "active bg-danger" : "text-dark bg-light")" @onclick='() => _tab = "pendientes"'>
+                        Falta Pagar (@_informe.AlumnosPendientes.Count)
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link @(_tab == "pagaron" ? "active bg-success" : "text-dark bg-light")" @onclick='() => _tab = "pagaron"'>
+                        Pagaron en el Mes (@_informe.AlumnosQuePagaron.Count)
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link @(_tab == "asistencias" ? "active bg-success" : "text-dark bg-light")" @onclick='() => _tab = "asistencias"'>
+                        Asistencias por Alumno (@_informe.AsistenciasPorAlumno.Count)
+                    </button>
+                </li>
+            </ul>
+
+            @if (_tab == "pendientes")
+            {
+                <div class="table-responsive">
+                    <table class="table table-pilates table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>DNI</th>
+                                <th>Alumno</th>
+                                <th>Grupos</th>
+                                <th>Adeudado Est.</th>
+                                <th>Estado Actual</th>
+                                <th class="text-end">Recordatorio</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_informe.AlumnosPendientes.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center py-4 text-success fw-semibold">¡Excelente! Todos los alumnos activos registraron pago en este período.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var a in _informe.AlumnosPendientes)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@a.Dni</td>
+                                        <td>
+                                            <div class="fw-semibold">@a.NombreCompleto</div>
+                                            <div class="small text-muted">@a.SucursalNombre</div>
+                                        </td>
+                                        <td class="small">@a.GruposTexto</td>
+                                        <td class="fw-bold text-danger">@a.MontoAdeudadoEstimado.ToString("C0", EsAr)</td>
+                                        <td class="small">@a.DetalleEstado</td>
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-whatsapp" @onclick="() => EnviarRecordatorioAsync(a.Dni)">
+                                                <i class="bi bi-whatsapp me-1"></i>Recordar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (_tab == "pagaron")
+            {
+                <div class="table-responsive">
+                    <table class="table table-pilates table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>DNI</th>
+                                <th>Alumno</th>
+                                <th>Grupos</th>
+                                <th>Abonado en el Mes</th>
+                                <th>Próx. Vencimiento</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_informe.AlumnosQuePagaron.Count == 0)
+                            {
+                                <tr><td colspan="5" class="text-center py-4 text-muted">No se registraron pagos en este período.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var a in _informe.AlumnosQuePagaron)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@a.Dni</td>
+                                        <td>
+                                            <div class="fw-semibold">@a.NombreCompleto</div>
+                                            <div class="small text-muted">@a.SucursalNombre</div>
+                                        </td>
+                                        <td class="small">@a.GruposTexto</td>
+                                        <td class="fw-bold text-success">@a.MontoPagadoMes.ToString("C0", EsAr)</td>
+                                        <td class="small fw-semibold">@(a.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-pilates table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>DNI</th>
+                                <th>Alumno</th>
+                                <th>Sucursal</th>
+                                <th>Asistencias Habilitadas</th>
+                                <th>Accesos Denegados</th>
+                                <th>Último Ingreso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_informe.AsistenciasPorAlumno.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center py-4 text-muted">No hay asistencias registradas en este período.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var a in _informe.AsistenciasPorAlumno)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@a.Dni</td>
+                                        <td class="fw-semibold">@a.NombreCompleto</td>
+                                        <td class="small">@a.SucursalNombre</td>
+                                        <td><span class="badge-ok">@a.TotalAsistencias</span></td>
+                                        <td><span class="badge-denied">@a.AccesosDenegados</span></td>
+                                        <td class="small">@(a.UltimaAsistencia?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+</AuthGuard>
+
+@code {
+    private static readonly CultureInfo EsAr = new("es-AR");
+
+    private readonly FiltroInformeRequest _filtro = new();
+    private ResumenInformeMensualDto? _informe;
+    private List<Grupo> _grupos = [];
+    private string _tab = "pendientes";
+    private bool _pendienteRenderCharts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthChanged += HandleAuthChanged;
+        await CargarInformeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendienteRenderCharts && _informe is not null)
+        {
+            _pendienteRenderCharts = false;
+            await RenderizarGraficosAsync();
+        }
+    }
+
+    private async void HandleAuthChanged()
+    {
+        await CargarInformeAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarInformeAsync()
+    {
+        if (!AuthService.EstaAutenticado) return;
+
+        _filtro.SucursalId = AuthService.SucursalActivaId;
+        _grupos = await GrupoRepo.GetAllAsync(AuthService.SucursalActivaId);
+        if (!string.IsNullOrWhiteSpace(_filtro.GrupoId) && _grupos.All(g => g.Id != _filtro.GrupoId))
+            _filtro.GrupoId = null;
+
+        _informe = await EstadisticasService.GenerarInformeMensualAsync(_filtro);
+        _pendienteRenderCharts = true;
+    }
+
+    private async Task RenderizarGraficosAsync()
+    {
+        if (_informe is null) return;
+
+        await ChartService.RenderDoughnutAsync(
+            "chartPagosEstado",
+            ["Pagaron", "Falta pagar"],
+            [_informe.CantidadPagaronEnMes, _informe.CantidadFaltaPagar],
+            ["#2D6A4F", "#C85A53"]);
+
+        var grpLabels = _informe.PorGrupo.Select(g => g.NombreGrupo).ToArray();
+        var grpValues = _informe.PorGrupo.Select(g => (double)g.RecaudacionMes).ToArray();
+        await ChartService.RenderBarAsync(
+            "chartRecaudacionGrupos",
+            grpLabels.Length > 0 ? grpLabels : ["Sin grupos"],
+            grpValues.Length > 0 ? grpValues : [0],
+            "Recaudación ($)",
+            "#52796F");
+
+        var diaLabels = _informe.AsistenciasPorDia.Select(d => d.Fecha.ToString("dd/MM")).ToArray();
+        var diaValues = _informe.AsistenciasPorDia.Select(d => (double)d.CantidadPermitidas).ToArray();
+        await ChartService.RenderLineAsync(
+            "chartAsistenciasDia",
+            diaLabels.Length > 0 ? diaLabels : ["Sin datos"],
+            diaValues.Length > 0 ? diaValues : [0],
+            "Asistencias",
+            "#2D6A4F");
+    }
+
+    private async Task ExportarPdfPagosAsync()
+    {
+        if (_informe is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var img1 = await ChartService.CaptureChartImageAsync("chartPagosEstado");
+        var img2 = await ChartService.CaptureChartImageAsync("chartRecaudacionGrupos");
+        await PdfService.ExportInformeMensualAsync(_informe, cfg.NombreGimnasio, img1, img2);
+    }
+
+    private async Task ExportarPdfAsistenciasAsync()
+    {
+        if (_informe is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var img = await ChartService.CaptureChartImageAsync("chartAsistenciasDia");
+        await PdfService.ExportInformeAsistenciasAsync(_informe, cfg.NombreGimnasio, img);
+    }
+
+    private async Task CompartirWhatsAppAsync()
+    {
+        if (_informe is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var texto = WhatsAppService.BuildInformeMensualMessage(_informe, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(texto);
+    }
+
+    private async Task EnviarRecordatorioAsync(string dni)
+    {
+        var ficha = await AtencionService.BuscarFichaPorDniAsync(dni);
+        if (ficha is null) return;
+        var cfg = await DataStoreManager.GetConfigAsync();
+        var texto = WhatsAppService.BuildRecordatorioAlumnoMessage(ficha, cfg.NombreGimnasio);
+        await WhatsAppService.ShareTextAsync(texto, ficha.Alumno.Telefono);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        AuthService.OnAuthChanged -= HandleAuthChanged;
+        try
+        {
+            await ChartService.DestroyChartAsync("chartPagosEstado");
+            await ChartService.DestroyChartAsync("chartRecaudacionGrupos");
+            await ChartService.DestroyChartAsync("chartAsistenciasDia");
+        }
+        catch { }
+    }
+}
