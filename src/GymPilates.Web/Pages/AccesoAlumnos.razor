@@ -1,7 +1,9 @@
 @page "/acceso"
 @layout PublicLayout
 @inject ControlAccesoService ControlAcceso
+@inject AtencionRapidaDniService AtencionService
 @inject ISucursalRepository SucursalRepo
+@inject IGrupoRepository GrupoRepo
 @inject IDataStoreManager DataStoreManager
 @inject IAuthService AuthService
 @inject NavigationManager Nav
@@ -37,11 +39,98 @@
     </div>
 
     <div class="kiosk-card">
-        @if (_ficha is null)
+        @if (_modoAutoAlta)
+        {
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">Alumno Nuevo</span>
+                    <h1 class="h4 fw-bold mb-0">Alta de Alumno · DNI @_dniNuevo</h1>
+                    <p class="small text-muted mb-0">Completá tus datos y elegí tu programa de pilates</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="NuevaConsulta">
+                    <i class="bi bi-arrow-left me-1"></i> Volver
+                </button>
+            </div>
+
+            <AlertBanner Message="@_error" IsError="true" OnDismiss="() => _error = null" />
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Nombre *</label>
+                    <input class="form-control" @bind="_altaNombre" placeholder="Ej: Lucía" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Apellido *</label>
+                    <input class="form-control" @bind="_altaApellido" placeholder="Ej: Fernández" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Teléfono / WhatsApp</label>
+                    <input class="form-control" @bind="_altaTelefono" placeholder="Ej: 11 5555-1234" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Email (opcional)</label>
+                    <input type="email" class="form-control" @bind="_altaEmail" placeholder="ejemplo@mail.com" />
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <label class="form-label small fw-semibold d-block mb-2">
+                    <i class="bi bi-calendar2-week me-1 text-success"></i>Seleccioná tu programa / grupo *
+                </label>
+
+                @if (GruposDisponibles.Count == 0)
+                {
+                    <div class="alert alert-warning small rounded-3">
+                        No hay programas cargados todavía. Consultá en recepción.
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var g in GruposDisponibles)
+                        {
+                            var seleccionado = _altaGrupoIds.Contains(g.Id);
+                            <button type="button"
+                                    class="text-start p-3 rounded-4 border d-flex justify-content-between align-items-center gap-2 @(seleccionado ? "border-success bg-success-subtle" : "bg-white")"
+                                    style="border-left:5px solid @g.ColorHex !important; cursor:pointer;"
+                                    @onclick="() => ToggleGrupoAlta(g.Id)">
+                                <div>
+                                    <div class="fw-bold text-dark">
+                                        <i class="bi @(seleccionado ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-2"></i>@g.Nombre
+                                    </div>
+                                    <div class="small text-muted">
+                                        <i class="bi bi-clock me-1"></i>@g.ResumenHorario
+                                    </div>
+                                </div>
+                                <span class="badge bg-white text-dark border fs-6">$@g.PrecioMensual.ToString("N0")/mes</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button type="button" class="btn btn-outline-secondary" @onclick="NuevaConsulta" disabled="@_guardandoAlta">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-brand px-4" @onclick="ConfirmarAutoAltaAsync" disabled="@_guardandoAlta">
+                    @if (_guardandoAlta)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-person-check me-2"></i>
+                    }
+                    Registrarme
+                </button>
+            </div>
+        }
+        else if (_ficha is null)
         {
             <div class="text-center mb-3">
                 <h1 class="h3 fw-bold mb-1">Ingresá tu DNI</h1>
-                <p class="text-muted mb-0">Consultá tus horarios y validá tu ingreso al estudio</p>
+                <p class="text-muted mb-0">Consultá tus horarios, validá tu ingreso o date de alta si sos alumno nuevo</p>
             </div>
 
             <AlertBanner Message="@_error" IsError="true" OnDismiss="() => _error = null" />
@@ -92,6 +181,14 @@
         else
         {
             var habilitado = _ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+
+            @if (!string.IsNullOrWhiteSpace(_mensajeExitoAlta))
+            {
+                <div class="alert alert-success rounded-4 mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <span>@_mensajeExitoAlta</span>
+                </div>
+            }
 
             <div class="@(habilitado ? "status-banner-ok" : "status-banner-denied") text-center mb-4">
                 <i class="bi @(habilitado ? "bi-check-circle-fill" : "bi-x-octagon-fill") display-3 d-block mb-2"></i>
@@ -160,11 +257,28 @@
 @code {
     private string _dniInput = string.Empty;
     private string? _error;
+    private string? _mensajeExitoAlta;
     private bool _consultando;
+    private bool _modoAutoAlta;
+    private bool _guardandoAlta;
     private FichaAlumnoDto? _ficha;
     private List<Sucursal> _sucursales = [];
+    private List<Grupo> _grupos = [];
     private string? _sucursalSeleccionadaId;
     private string _nombreGimnasio = "Estudio Pilates & Bienestar";
+
+    // Campos auto-alta de alumno nuevo
+    private string _dniNuevo = string.Empty;
+    private string _altaNombre = string.Empty;
+    private string _altaApellido = string.Empty;
+    private string _altaTelefono = string.Empty;
+    private string _altaEmail = string.Empty;
+    private HashSet<string> _altaGrupoIds = [];
+
+    private List<Grupo> GruposDisponibles => _grupos
+        .Where(g => g.Activo && (string.IsNullOrWhiteSpace(_sucursalSeleccionadaId) || g.SucursalId == _sucursalSeleccionadaId))
+        .OrderBy(g => g.Nombre)
+        .ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -174,6 +288,7 @@
 
         _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
         _sucursalSeleccionadaId = AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id;
+        _grupos = (await GrupoRepo.GetAllAsync()).Where(g => g.Activo).ToList();
     }
 
     private void AgregarDigito(string d)
@@ -194,20 +309,43 @@
         _error = null;
     }
 
+    private void ToggleGrupoAlta(string grupoId)
+    {
+        if (!_altaGrupoIds.Add(grupoId))
+            _altaGrupoIds.Remove(grupoId);
+    }
+
     private async Task ConsultarAsync()
     {
         _error = null;
+        _mensajeExitoAlta = null;
+
+        var dniNormalizado = Alumno.NormalizarDni(_dniInput);
+        if (dniNormalizado.Length < 6)
+        {
+            _error = "Ingresá un DNI válido (al menos 6 dígitos).";
+            return;
+        }
+
         _consultando = true;
         try
         {
-            var res = await ControlAcceso.ValidarIngresoPorDniAsync(_dniInput, _sucursalSeleccionadaId, registrarAsistencia: true);
+            var res = await ControlAcceso.ValidarIngresoPorDniAsync(dniNormalizado, _sucursalSeleccionadaId, registrarAsistencia: true);
             if (res.Exito && res.Data is not null)
             {
                 _ficha = res.Data;
             }
             else
             {
-                _error = res.Mensaje;
+                // DNI no registrado: abrir auto-alta permitiendo elegir un programa existente
+                _dniNuevo = dniNormalizado;
+                _altaNombre = string.Empty;
+                _altaApellido = string.Empty;
+                _altaTelefono = string.Empty;
+                _altaEmail = string.Empty;
+                _altaGrupoIds = [];
+                _grupos = (await GrupoRepo.GetAllAsync()).Where(g => g.Activo).ToList();
+                _modoAutoAlta = true;
             }
         }
         finally
@@ -216,11 +354,61 @@
         }
     }
 
+    private async Task ConfirmarAutoAltaAsync()
+    {
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_altaNombre) || string.IsNullOrWhiteSpace(_altaApellido))
+        {
+            _error = "Ingresá tu Nombre y Apellido.";
+            return;
+        }
+
+        if (_altaGrupoIds.Count == 0 && GruposDisponibles.Count > 0)
+        {
+            _error = "Seleccioná al menos un programa de la lista.";
+            return;
+        }
+
+        _guardandoAlta = true;
+        try
+        {
+            var req = new RegistroAlumnoRequest
+            {
+                Dni = _dniNuevo,
+                Nombre = _altaNombre,
+                Apellido = _altaApellido,
+                Telefono = _altaTelefono,
+                Email = _altaEmail,
+                SucursalId = _sucursalSeleccionadaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty,
+                GrupoIds = _altaGrupoIds.ToList(),
+                RegistrarPagoInicial = false
+            };
+
+            var res = await AtencionService.RegistrarAlumnoAsync(req);
+            if (!res.Exito || res.Data is null)
+            {
+                _error = res.Mensaje;
+                return;
+            }
+
+            _modoAutoAlta = false;
+            _ficha = res.Data;
+            _mensajeExitoAlta = "¡Te registraste con éxito! Acercate a recepción para abonar tu cuota y quedar habilitado/a.";
+        }
+        finally
+        {
+            _guardandoAlta = false;
+        }
+    }
+
     private void NuevaConsulta()
     {
         _ficha = null;
+        _modoAutoAlta = false;
         _dniInput = string.Empty;
         _error = null;
+        _mensajeExitoAlta = null;
     }
 
     private async Task VolverAdminAsync()
