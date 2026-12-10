@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using GymPilates.Application.Abstractions.Persistence;
@@ -95,21 +96,43 @@ public sealed class GoogleSheetsDataStore(HttpClient httpClient) : IDataStore
         if (string.IsNullOrWhiteSpace(_webAppUrl))
             throw new InvalidOperationException("No está configurada la URL de Google Sheets.");
 
+        var sw = Stopwatch.StartNew();
         var json = JsonSerializer.Serialize(payload, JsonOpts);
-        using var content = new StringContent(json, Encoding.UTF8, "text/plain");
-        using var response = await httpClient.PostAsync(_webAppUrl, content, ct);
+        using var doc = JsonDocument.Parse(json);
+        var action = doc.RootElement.TryGetProperty("action", out var a) ? a.GetString() : "unknown";
+        var col = doc.RootElement.TryGetProperty("collection", out var c) ? c.GetString() : "-";
+        Console.WriteLine($"[GymPilates][GoogleSheets] -> POST action={action} collection={col}");
 
-        var responseText = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Google Sheets respondió HTTP {(int)response.StatusCode}.");
+        try
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "text/plain");
+            using var response = await httpClient.PostAsync(_webAppUrl, content, ct);
 
-        var parsed = JsonSerializer.Deserialize<TResponse>(responseText, JsonOpts)
-            ?? throw new InvalidOperationException("Respuesta inválida de Google Apps Script.");
+            var responseText = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                Console.Error.WriteLine($"[GymPilates][GoogleSheets] HTTP {(int)response.StatusCode} en {sw.ElapsedMilliseconds}ms ({action}/{col})");
+                throw new InvalidOperationException($"Google Sheets respondió HTTP {(int)response.StatusCode}.");
+            }
 
-        if (!parsed.Ok)
-            throw new InvalidOperationException(parsed.Error ?? parsed.Message ?? "Error desconocido en Google Sheets.");
+            var parsed = JsonSerializer.Deserialize<TResponse>(responseText, JsonOpts)
+                ?? throw new InvalidOperationException("Respuesta inválida de Google Apps Script.");
 
-        return parsed;
+            if (!parsed.Ok)
+            {
+                var err = parsed.Error ?? parsed.Message ?? "Error desconocido en Google Sheets.";
+                Console.Error.WriteLine($"[GymPilates][GoogleSheets] ERROR en {sw.ElapsedMilliseconds}ms ({action}/{col}): {err}");
+                throw new InvalidOperationException(err);
+            }
+
+            Console.WriteLine($"[GymPilates][GoogleSheets] <- OK en {sw.ElapsedMilliseconds}ms ({action}/{col})");
+            return parsed;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[GymPilates][GoogleSheets] EXCEPCION en {sw.ElapsedMilliseconds}ms ({action}/{col}): {ex.Message}");
+            throw;
+        }
     }
 
     private class SheetsBaseResponse

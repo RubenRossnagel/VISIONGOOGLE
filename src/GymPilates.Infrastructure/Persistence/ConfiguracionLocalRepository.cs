@@ -59,6 +59,7 @@ public sealed class ConfiguracionLocalRepository(IJSRuntime jsRuntime, HttpClien
         }
 
         _cached = merged;
+        Console.WriteLine($"[GymPilates][Config] Modo activo: {merged.ModoAlmacenamiento} | Estudio: {merged.NombreGimnasio}");
         return _cached;
     }
 

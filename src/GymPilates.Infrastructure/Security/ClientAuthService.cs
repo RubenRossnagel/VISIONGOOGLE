@@ -28,6 +28,7 @@ public sealed class ClientAuthService(
     {
         if (_initialized) return;
 
+        Console.WriteLine("[GymPilates][Auth] Inicializando autenticación y datos base...");
         await seedDataService.EnsureSeededAsync();
 
         try
@@ -42,12 +43,17 @@ public sealed class ClientAuthService(
                     SucursalActivaId = user.Rol == RolUsuario.Admin
                         ? null
                         : user.SucursalIds.FirstOrDefault();
+                    Console.WriteLine($"[GymPilates][Auth] Sesión restaurada: {user.NombreUsuario} ({user.Rol})");
                 }
             }
+            else
+            {
+                Console.WriteLine("[GymPilates][Auth] Sin sesión previa. Redirigiendo a login.");
+            }
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignorar si sessionStorage no está disponible aún
+            Console.Error.WriteLine($"[GymPilates][Auth] Error leyendo sesión: {ex.Message}");
         }
 
         _initialized = true;
@@ -56,18 +62,25 @@ public sealed class ClientAuthService(
 
     public async Task<ResultadoOperacion<Usuario>> LoginAsync(string nombreUsuario, string password)
     {
+        Console.WriteLine($"[GymPilates][Auth] Intento de login para usuario '{nombreUsuario}'...");
         await seedDataService.EnsureSeededAsync();
 
         var user = await usuarioRepo.GetByUsernameAsync(nombreUsuario);
         if (user is null)
+        {
+            Console.Error.WriteLine($"[GymPilates][Auth] Usuario '{nombreUsuario}' no encontrado.");
             return ResultadoOperacion<Usuario>.Fail("Usuario o contraseña incorrectos.");
+        }
 
         if (!user.Activo)
             return ResultadoOperacion<Usuario>.Fail("Este usuario se encuentra deshabilitado.");
 
         var valido = await passwordHasher.VerifyAsync(password, user.Salt, user.PasswordHash);
         if (!valido)
+        {
+            Console.Error.WriteLine($"[GymPilates][Auth] Contraseña inválida para '{nombreUsuario}'.");
             return ResultadoOperacion<Usuario>.Fail("Usuario o contraseña incorrectos.");
+        }
 
         UsuarioActual = user;
         SucursalActivaId = user.Rol == RolUsuario.Admin
@@ -75,6 +88,7 @@ public sealed class ClientAuthService(
             : user.SucursalIds.FirstOrDefault();
 
         await jsRuntime.InvokeVoidAsync("gymStorage.setSession", SessionKey, user.Id);
+        Console.WriteLine($"[GymPilates][Auth] Login exitoso: {user.NombreUsuario} ({user.Rol})");
         OnAuthChanged?.Invoke();
         return ResultadoOperacion<Usuario>.Ok(user, $"Bienvenido/a, {user.NombreCompleto}.");
     }

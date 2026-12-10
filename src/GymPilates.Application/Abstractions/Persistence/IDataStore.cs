@@ -36,6 +36,7 @@ public interface IConfiguracionRepository
 public interface IDataStoreManager
 {
     string ActiveProviderName { get; }
+    Task WarmupAsync(CancellationToken ct = default);
     Task<ConfiguracionSistema> GetConfigAsync();
     Task SaveConfigAsync(ConfiguracionSistema config);
     Task<(bool Ok, string Message)> TestGoogleSheetsConnectionAsync(string webAppUrl, string apiToken);
