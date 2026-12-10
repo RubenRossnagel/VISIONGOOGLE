@@ -99,7 +99,7 @@
                                         <i class="bi @(seleccionado ? "bi-check-circle-fill text-success" : "bi-circle text-muted") me-2"></i>@g.Nombre
                                     </div>
                                     <div class="small text-muted">
-                                        <i class="bi bi-clock me-1"></i>@g.ResumenHorario
+                                        <i class="bi bi-clock me-1"></i>@g.FormatearHorarioCompleto()
                                     </div>
                                 </div>
                                 <span class="badge bg-white text-dark border fs-6">$@g.PrecioMensual.ToString("N0")/mes</span>
