@@ -8,7 +8,7 @@ public class ConfiguracionSistema
     public string ModoAlmacenamiento { get; set; } = ModoIndexedDb;
     public string GoogleSheetsWebAppUrl { get; set; } = string.Empty;
     public string GoogleSheetsApiToken { get; set; } = string.Empty;
-    public string NombreGimnasio { get; set; } = "Estudio Pilates & Bienestar";
+    public string NombreGimnasio { get; set; } = "Kontrolle Pilates";
     public string MensajePieComprobante { get; set; } = "Gracias por entrenar con nosotros.";
 }
 

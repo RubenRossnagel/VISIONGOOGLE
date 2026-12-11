@@ -48,6 +48,12 @@ public sealed class ConfiguracionLocalRepository(IJSRuntime jsRuntime, HttpClien
 
         var merged = fromLocal ?? fromFile ?? new ConfiguracionSistema();
 
+        if (string.Equals(merged.NombreGimnasio, "Estudio Pilates & Bienestar", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(merged.NombreGimnasio, "Estudio Pilates", StringComparison.OrdinalIgnoreCase))
+        {
+            merged.NombreGimnasio = fromFile?.NombreGimnasio ?? "Kontrolle Pilates";
+        }
+
         // Si appsettings.json define Google Sheets, forzar siempre esa conexión en todos los navegadores
         if (fromFile is not null &&
             fromFile.ModoAlmacenamiento == ConfiguracionSistema.ModoGoogleSheets &&

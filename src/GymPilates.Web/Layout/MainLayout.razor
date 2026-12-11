@@ -184,7 +184,7 @@ else
     private bool _mobileDrawerOpen;
     private bool _mostrarModalAcceso;
     private List<Sucursal> _sucursalesPermitidas = [];
-    private string _nombreGimnasio = "Estudio Pilates";
+    private string _nombreGimnasio = "Kontrolle Pilates";
 
     protected override async Task OnInitializedAsync()
     {
@@ -201,7 +201,7 @@ else
     private async Task CargarCabeceraAsync()
     {
         var cfg = await DataStoreManager.GetConfigAsync();
-        _nombreGimnasio = string.IsNullOrWhiteSpace(cfg.NombreGimnasio) ? "Estudio Pilates" : cfg.NombreGimnasio;
+        _nombreGimnasio = string.IsNullOrWhiteSpace(cfg.NombreGimnasio) ? "Kontrolle Pilates" : cfg.NombreGimnasio;
 
         if (!AuthService.EstaAutenticado) return;
 
