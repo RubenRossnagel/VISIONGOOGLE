@@ -53,7 +53,7 @@ public sealed class ClientAuthService(
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[GymPilates][Auth] Error leyendo sesión: {ex.Message}");
+            Console.WriteLine($"[GymPilates][Auth][WARN] Error leyendo sesión: {ex.Message}");
         }
 
         _initialized = true;
@@ -68,7 +68,7 @@ public sealed class ClientAuthService(
         var user = await usuarioRepo.GetByUsernameAsync(nombreUsuario);
         if (user is null)
         {
-            Console.Error.WriteLine($"[GymPilates][Auth] Usuario '{nombreUsuario}' no encontrado.");
+            Console.WriteLine($"[GymPilates][Auth][WARN] Usuario '{nombreUsuario}' no encontrado.");
             return ResultadoOperacion<Usuario>.Fail("Usuario o contraseña incorrectos.");
         }
 
@@ -78,7 +78,7 @@ public sealed class ClientAuthService(
         var valido = await passwordHasher.VerifyAsync(password, user.Salt, user.PasswordHash);
         if (!valido)
         {
-            Console.Error.WriteLine($"[GymPilates][Auth] Contraseña inválida para '{nombreUsuario}'.");
+            Console.WriteLine($"[GymPilates][Auth][WARN] Contraseña inválida para '{nombreUsuario}'.");
             return ResultadoOperacion<Usuario>.Fail("Usuario o contraseña incorrectos.");
         }
 

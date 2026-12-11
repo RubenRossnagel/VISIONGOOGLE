@@ -111,7 +111,7 @@ public sealed class GoogleSheetsDataStore(HttpClient httpClient) : IDataStore
             var responseText = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)
             {
-                Console.Error.WriteLine($"[GymPilates][GoogleSheets] HTTP {(int)response.StatusCode} en {sw.ElapsedMilliseconds}ms ({action}/{col})");
+                Console.WriteLine($"[GymPilates][GoogleSheets][ERROR] HTTP {(int)response.StatusCode} en {sw.ElapsedMilliseconds}ms ({action}/{col})");
                 throw new InvalidOperationException($"Google Sheets respondió HTTP {(int)response.StatusCode}.");
             }
 
@@ -121,7 +121,7 @@ public sealed class GoogleSheetsDataStore(HttpClient httpClient) : IDataStore
             if (!parsed.Ok)
             {
                 var err = parsed.Error ?? parsed.Message ?? "Error desconocido en Google Sheets.";
-                Console.Error.WriteLine($"[GymPilates][GoogleSheets] ERROR en {sw.ElapsedMilliseconds}ms ({action}/{col}): {err}");
+                Console.WriteLine($"[GymPilates][GoogleSheets][ERROR] ERROR en {sw.ElapsedMilliseconds}ms ({action}/{col}): {err}");
                 throw new InvalidOperationException(err);
             }
 
@@ -130,7 +130,7 @@ public sealed class GoogleSheetsDataStore(HttpClient httpClient) : IDataStore
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[GymPilates][GoogleSheets] EXCEPCION en {sw.ElapsedMilliseconds}ms ({action}/{col}): {ex.Message}");
+            Console.WriteLine($"[GymPilates][GoogleSheets][ERROR] EXCEPCION en {sw.ElapsedMilliseconds}ms ({action}/{col}): {ex.Message}");
             throw;
         }
     }

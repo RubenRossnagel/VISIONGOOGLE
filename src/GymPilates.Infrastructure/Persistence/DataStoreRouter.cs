@@ -68,7 +68,7 @@ public sealed class DataStoreRouter(
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[GymPilates][Store] No se pudo cargar planilla inicial ({ex.Message}). Usando respaldo local IndexedDB.");
+            Console.WriteLine($"[GymPilates][Store][WARN] No se pudo cargar planilla inicial ({ex.Message}). Usando respaldo local IndexedDB.");
         }
     }
 
@@ -94,7 +94,7 @@ public sealed class DataStoreRouter(
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"[GymPilates][Store] Error leyendo {collectionName} de Google Sheets ({ex.Message}). Usando respaldo local.");
+                Console.WriteLine($"[GymPilates][Store][WARN] Error leyendo {collectionName} de Google Sheets ({ex.Message}). Usando respaldo local.");
                 return await indexedDb.GetAllAsync<T>(collectionName, ct);
             }
         }

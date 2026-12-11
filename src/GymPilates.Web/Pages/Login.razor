@@ -119,6 +119,11 @@
                 _error = res.Mensaje;
             }
         }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[GymPilates][Login][ERROR] {ex.Message}");
+            _error = "No se pudo verificar el ingreso. Intentá nuevamente.";
+        }
         finally
         {
             _cargando = false;
