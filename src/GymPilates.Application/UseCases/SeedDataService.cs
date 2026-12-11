@@ -20,23 +20,38 @@ public sealed class SeedDataService(
         if (_initialized) return;
 
         var sucursales = await sucursalRepo.GetAllAsync();
-        Sucursal sucursalPrincipal;
+        Sucursal sucursalAlem;
+        Sucursal? sucursalObera = null;
 
         if (sucursales.Count == 0)
         {
-            sucursalPrincipal = new Sucursal
+            sucursalAlem = new Sucursal
             {
-                Id = "suc-central",
-                Nombre = "Sucursal Central",
-                Direccion = "Av. Principal 100",
-                Telefono = "",
-                Activa = true
+                Id = "suc-alem",
+                Nombre = "Alem",
+                Direccion = "Leandro N. Alem, Misiones",
+                Telefono = Sucursal.DefaultWhatsappContacto,
+                Activa = true,
+                WhatsappContacto = Sucursal.DefaultWhatsappContacto,
+                DiasAnticipacionPago = Sucursal.DefaultDiasAnticipacionPago
             };
-            await sucursalRepo.UpsertAsync(sucursalPrincipal);
+            sucursalObera = new Sucursal
+            {
+                Id = "suc-obera",
+                Nombre = "Obera",
+                Direccion = "Oberá, Misiones",
+                Telefono = Sucursal.DefaultWhatsappContacto,
+                Activa = true,
+                WhatsappContacto = Sucursal.DefaultWhatsappContacto,
+                DiasAnticipacionPago = Sucursal.DefaultDiasAnticipacionPago
+            };
+            await sucursalRepo.UpsertAsync(sucursalAlem);
+            await sucursalRepo.UpsertAsync(sucursalObera);
         }
         else
         {
-            sucursalPrincipal = sucursales[0];
+            sucursalAlem = sucursales[0];
+            sucursalObera = sucursales.Count > 1 ? sucursales[1] : null;
         }
 
         var usuarios = await usuarioRepo.GetAllAsync();
@@ -67,7 +82,7 @@ public sealed class SeedDataService(
             await grupoRepo.UpsertAsync(new Grupo
             {
                 Id = "grp-pilates-a",
-                SucursalId = sucursalPrincipal.Id,
+                SucursalId = sucursalAlem.Id,
                 Nombre = "Pilates Reformer - Grupo A",
                 Descripcion = "Nivel inicial e intermedio",
                 PrecioMensual = 38000m,
@@ -82,7 +97,7 @@ public sealed class SeedDataService(
             await grupoRepo.UpsertAsync(new Grupo
             {
                 Id = "grp-pilates-b",
-                SucursalId = sucursalPrincipal.Id,
+                SucursalId = (sucursalObera ?? sucursalAlem).Id,
                 Nombre = "Pilates Mat & Stretching - Grupo B",
                 Descripcion = "Turno mañana · flexibilidad y postura",
                 PrecioMensual = 30000m,

@@ -53,9 +53,44 @@ public class GestionUsuariosServiceTests
 
         var resUser = await service.CrearUsuarioAsync("nuevo", "Nuevo", "1234", RolUsuario.Operador, []);
         var resSuc = await service.GuardarSucursalAsync(new Sucursal { Nombre = "Sucursal 2" });
+        var resEditSuc = await service.GuardarSucursalAsync(new Sucursal { Id = "s1", Nombre = "Alem" });
 
         Assert.False(resUser.Exito);
         Assert.False(resSuc.Exito);
+        Assert.True(resEditSuc.Exito);
+    }
+
+    [Fact]
+    public async Task VisibilidadMaster_AdminVeARicardo_PeroRicardoNoVeAAdmin()
+    {
+        var admin = new Usuario
+        {
+            Id = "usr-admin-sistema",
+            NombreUsuario = "Admin",
+            Rol = RolUsuario.Admin,
+            EsSistemaProtegido = true
+        };
+        var ricardo = new Usuario
+        {
+            Id = "usr-ricardo",
+            NombreUsuario = "Ricardo",
+            Rol = RolUsuario.Admin,
+            EsSistemaProtegido = false
+        };
+
+        var userRepo = new FakeUsuarioRepository([admin, ricardo]);
+        var sucursalRepo = new FakeSucursalRepository([new Sucursal { Id = "suc-alem", Nombre = "Alem" }]);
+
+        var svcComoAdmin = new GestionUsuariosService(userRepo, sucursalRepo, new FakeHasher(), new FakeAuthService(admin));
+        var svcComoRicardo = new GestionUsuariosService(userRepo, sucursalRepo, new FakeHasher(), new FakeAuthService(ricardo));
+
+        var visiblesAdmin = await svcComoAdmin.ObtenerUsuariosVisiblesAsync();
+        var visiblesRicardo = await svcComoRicardo.ObtenerUsuariosVisiblesAsync();
+
+        Assert.Contains(visiblesAdmin, u => u.NombreUsuario == "Admin");
+        Assert.Contains(visiblesAdmin, u => u.NombreUsuario == "Ricardo");
+        Assert.DoesNotContain(visiblesRicardo, u => u.NombreUsuario == "Admin");
+        Assert.Contains(visiblesRicardo, u => u.NombreUsuario == "Ricardo");
     }
 
     private sealed class FakeUsuarioRepository(List<Usuario> items) : IUsuarioRepository

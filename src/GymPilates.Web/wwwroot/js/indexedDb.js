@@ -49,6 +49,21 @@
         setSession: (key, val) => sessionStorage.setItem(key, val),
         removeSession: (key) => sessionStorage.removeItem(key),
         openExternal: (url) => window.open(url, "_blank", "noopener,noreferrer"),
+        copyText: async (text) => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            return true;
+        },
         downloadTextFile: (fileName, content, mimeType) => {
             const blob = new Blob([content], { type: mimeType || "application/json;charset=utf-8" });
             const url = URL.createObjectURL(blob);

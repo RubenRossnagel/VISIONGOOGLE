@@ -1,41 +1,57 @@
 @page "/administracion"
 @using System.Text.Json
 @inject GestionUsuariosService GestionService
-@inject IUsuarioRepository UsuarioRepo
 @inject ISucursalRepository SucursalRepo
 @inject IDataStoreManager DataStoreManager
+@inject IAuthService AuthService
 @inject SeedDataService SeedService
+@inject NavigationManager Nav
 @inject IJSRuntime JS
 
 <PageTitle>Administración · Kontrolle Pilates</PageTitle>
 
-<AuthGuard RequireAdmin="true">
+<AuthGuard>
     <div class="mb-4">
         <h1 class="h3 fw-bold mb-0">Panel de Administración</h1>
-        <p class="text-muted small mb-0">Gestión exclusiva para rol Admin: usuarios, sucursales y respaldos</p>
+        <p class="text-muted small mb-0">
+            @(AuthService.EsAdmin
+                ? "Gestión MASTER: usuarios administrativos, sucursales, información de pago (QR / Alias) y respaldos"
+                : "Gestión administrativa: sucursales, links de acceso e información de pago (QR / Alias)")
+        </p>
     </div>
 
     <AlertBanner Message="@_mensaje" IsError="@_esError" OnDismiss="() => _mensaje = null" />
 
-    <ul class="nav nav-pills mb-4 gap-2">
-        <li class="nav-item">
-            <button class="nav-link @(_tab == "usuarios" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "usuarios"'>
-                <i class="bi bi-people-fill me-1"></i> Usuarios Administrativos
-            </button>
-        </li>
+    <ul class="nav nav-pills mb-4 gap-2 flex-wrap">
+        @if (AuthService.EsAdmin)
+        {
+            <li class="nav-item">
+                <button class="nav-link @(_tab == "usuarios" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "usuarios"'>
+                    <i class="bi bi-people-fill me-1"></i> Usuarios Administrativos
+                </button>
+            </li>
+        }
         <li class="nav-item">
             <button class="nav-link @(_tab == "sucursales" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "sucursales"'>
-                <i class="bi bi-building me-1"></i> Sucursales (@_sucursales.Count)
+                <i class="bi bi-building me-1"></i> Sucursales y Links (@_sucursales.Count)
             </button>
         </li>
         <li class="nav-item">
-            <button class="nav-link @(_tab == "general" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "general"'>
-                <i class="bi bi-sliders me-1"></i> Estudio y Backups
+            <button class="nav-link @(_tab == "pagos" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "pagos"'>
+                <i class="bi bi-qr-code-scan me-1"></i> Información de Pago (QR / Alias)
             </button>
         </li>
+        @if (AuthService.EsAdmin)
+        {
+            <li class="nav-item">
+                <button class="nav-link @(_tab == "general" ? "active bg-success" : "text-dark bg-white border")" @onclick='() => _tab = "general"'>
+                    <i class="bi bi-sliders me-1"></i> Estudio y Backups
+                </button>
+            </li>
+        }
     </ul>
 
-    @if (_tab == "usuarios")
+    @if (_tab == "usuarios" && AuthService.EsAdmin)
     {
         <div class="row g-4">
             <div class="col-lg-5">
@@ -46,7 +62,7 @@
 
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Nombre de Usuario *</label>
-                        <input class="form-control" @bind="_usrNombreUsuario" disabled="@(_usuarioEditandoId is not null)" placeholder="Ej: recepcion_norte" />
+                        <input class="form-control" @bind="_usrNombreUsuario" disabled="@(_usuarioEditandoId is not null)" placeholder="Ej: recepcion_alem" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Nombre Completo *</label>
@@ -61,8 +77,8 @@
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Rol</label>
                         <select class="form-select" @bind="_usrRol">
-                            <option value="@RolUsuario.Operador">Operador / Recepción (solo alumnos, grupos, pagos e informes)</option>
-                            <option value="@RolUsuario.Admin">Administrador (acceso total)</option>
+                            <option value="@RolUsuario.Operador">Administrativo / Recepción (alumnos, grupos, pagos, sucursales y QR)</option>
+                            <option value="@RolUsuario.Admin">MASTER / Administrador (acceso total y CRUD de usuarios)</option>
                         </select>
                     </div>
 
@@ -125,7 +141,7 @@
                                         </td>
                                         <td>
                                             <span class="badge @(u.Rol == RolUsuario.Admin ? "bg-success" : "bg-secondary")">
-                                                @u.Rol
+                                                @(u.Rol == RolUsuario.Admin ? "MASTER" : "Administrativo")
                                             </span>
                                         </td>
                                         <td class="small">
@@ -167,29 +183,48 @@
         <div class="row g-4">
             <div class="col-lg-5">
                 <div class="pilates-card">
-                    <h2 class="h5 fw-bold mb-3">@(_sucursalEditando.Id == string.Empty ? "Nueva Sucursal" : "Editar Sucursal")</h2>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Nombre *</label>
-                        <input class="form-control" @bind="_sucursalEditando.Nombre" placeholder="Ej: Sucursal Palermo" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Dirección</label>
-                        <input class="form-control" @bind="_sucursalEditando.Direccion" placeholder="Ej: Av. Santa Fe 3200" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Teléfono</label>
-                        <input class="form-control" @bind="_sucursalEditando.Telefono" placeholder="Ej: 11-4455-6677" />
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" id="chkSucActiva" @bind="_sucursalEditando.Activa" />
-                        <label class="form-check-label small fw-semibold" for="chkSucActiva">Sucursal activa</label>
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <button class="btn btn-outline-secondary btn-sm" @onclick="NuevaSucursal">Limpiar</button>
-                        <button class="btn btn-brand" @onclick="GuardarSucursalAsync">
-                            <i class="bi bi-building-check me-1"></i> Guardar Sucursal
-                        </button>
-                    </div>
+                    <h2 class="h5 fw-bold mb-3">
+                        @if (string.IsNullOrWhiteSpace(_sucursalEditando.Id))
+                        {
+                            @(AuthService.EsAdmin ? "Nueva Sucursal" : "Seleccioná una sucursal para editar su nombre")
+                        }
+                        else
+                        {
+                            @($"Editar Sucursal: {_sucursalEditando.Nombre}")
+                        }
+                    </h2>
+
+                    @if (AuthService.EsAdmin || !string.IsNullOrWhiteSpace(_sucursalEditando.Id))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Nombre de la Sucursal *</label>
+                            <input class="form-control" @bind="_sucursalEditando.Nombre" placeholder="Ej: Alem / Obera" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Dirección</label>
+                            <input class="form-control" @bind="_sucursalEditando.Direccion" placeholder="Ej: Av. Belgrano 500" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Teléfono</label>
+                            <input class="form-control" @bind="_sucursalEditando.Telefono" placeholder="Ej: +54 9 3754 54-7122" />
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="chkSucActiva" @bind="_sucursalEditando.Activa" />
+                            <label class="form-check-label small fw-semibold" for="chkSucActiva">Sucursal activa</label>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="NuevaSucursal">Limpiar</button>
+                            <button class="btn btn-brand" @onclick="GuardarSucursalAsync">
+                                <i class="bi bi-building-check me-1"></i> Guardar Sucursal
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">
+                            Hacé clic en el botón <i class="bi bi-pencil"></i> de la sucursal que quieras renombrar o editar.
+                        </p>
+                    }
                 </div>
             </div>
 
@@ -197,6 +232,7 @@
                 <div class="row g-3">
                     @foreach (var s in _sucursales)
                     {
+                        var linkAcceso = ObtenerLinkAccesoSucursal(s);
                         <div class="col-md-6">
                             <div class="pilates-card h-100 d-flex flex-column justify-content-between">
                                 <div>
@@ -205,13 +241,32 @@
                                         <span class="@(s.Activa ? "badge-ok" : "badge-denied")">@(s.Activa ? "Activa" : "Inactiva")</span>
                                     </div>
                                     <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>@(string.IsNullOrWhiteSpace(s.Direccion) ? "Sin dirección" : s.Direccion)</div>
-                                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(s.Telefono) ? "Sin teléfono" : s.Telefono)</div>
+                                    <div class="small text-muted mb-3"><i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(s.Telefono) ? "Sin teléfono" : s.Telefono)</div>
+
+                                    <div class="p-2 rounded-3 border" style="background:var(--bg-canvas);">
+                                        <div class="small fw-semibold text-success mb-1">
+                                            <i class="bi bi-link-45deg me-1"></i>Link de Acceso para PC de @s.Nombre
+                                        </div>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control form-control-sm bg-white" value="@linkAcceso" readonly />
+                                            <button type="button" class="btn btn-soft-brand" @onclick="() => CopiarTextoAsync(linkAcceso, s.Nombre)" title="Copiar link">
+                                                <i class="bi bi-clipboard"></i>
+                                            </button>
+                                            <a href="@linkAcceso" target="_blank" class="btn btn-outline-secondary" title="Abrir ventana de acceso">
+                                                <i class="bi bi-box-arrow-up-right"></i>
+                                            </a>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="d-flex justify-content-end gap-1 mt-3 pt-2 border-top">
-                                    <button class="btn btn-sm btn-soft-brand" @onclick="() => EditarSucursal(s)"><i class="bi bi-pencil"></i></button>
-                                    @if (_sucursales.Count > 1)
+                                    <button class="btn btn-sm btn-soft-brand" @onclick="() => EditarSucursal(s)" title="Editar nombre o datos">
+                                        <i class="bi bi-pencil me-1"></i> Editar
+                                    </button>
+                                    @if (AuthService.EsAdmin && _sucursales.Count > 1)
                                     {
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarSucursalAsync(s.Id)"><i class="bi bi-trash"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarSucursalAsync(s.Id)" title="Eliminar sucursal">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
                                     }
                                 </div>
                             </div>
@@ -221,7 +276,125 @@
             </div>
         </div>
     }
-    else
+    else if (_tab == "pagos")
+    {
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="pilates-card">
+                    <h2 class="h5 fw-bold mb-1"><i class="bi bi-qr-code-scan me-2 text-success"></i>Información de Pago para Clientes</h2>
+                    <p class="small text-muted mb-3">
+                        Estos datos se muestran al cliente cuando toca el botón <strong>Pagar</strong> desde la Ventana de Acceso por DNI.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Sucursal</label>
+                        <select class="form-select" value="@_pagoSucursalId" @onchange="SeleccionarSucursalPago">
+                            @foreach (var s in _sucursales)
+                            {
+                                <option value="@s.Id">@s.Nombre</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Alias (Mercado Pago / Banco)</label>
+                            <input class="form-control fw-semibold" @bind="_pagoAlias" placeholder="Ej: kontrolle.pilates.mp" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Titular de la cuenta</label>
+                            <input class="form-control" @bind="_pagoTitular" placeholder="Ej: Kontrolle Pilates" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">CBU / CVU (opcional)</label>
+                            <input class="form-control" @bind="_pagoCbu" placeholder="22 dígitos" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">WhatsApp para Informar Pago *</label>
+                            <input class="form-control fw-semibold" @bind="_pagoWhatsapp" placeholder="+54 9 3754 54-7122" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Instrucciones para el cliente</label>
+                            <textarea class="form-control" rows="2" @bind="_pagoInstrucciones"></textarea>
+                        </div>
+
+                        @if (AuthService.EsAdmin)
+                        {
+                            <div class="col-12">
+                                <div class="p-3 rounded-3 border" style="background:var(--bg-canvas);">
+                                    <label class="form-label small fw-bold text-success mb-1">
+                                        <i class="bi bi-calendar-check me-1"></i>Días de anticipación para pagar la cuota siguiente (solo MASTER)
+                                    </label>
+                                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                                        <input type="number" min="0" max="30" class="form-control" style="max-width:120px;" @bind="_pagoDiasAnticipacion" />
+                                        <span class="small text-muted">
+                                            Cuando falten <strong>@_pagoDiasAnticipacion días o menos</strong> para vencer, al alumno se le destacará la opción de pagar la cuota siguiente.
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="form-check form-switch mt-3 mb-3">
+                        <input class="form-check-input" type="checkbox" id="chkAplicarTodas" @bind="_aplicarPagoATodas" />
+                        <label class="form-check-label small fw-semibold" for="chkAplicarTodas">
+                            Aplicar esta misma información de pago a todas las sucursales
+                        </label>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button class="btn btn-brand" @onclick="GuardarInfoPagoAsync" disabled="@_guardandoPago">
+                            @if (_guardandoPago)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-save me-1"></i>
+                            }
+                            Guardar Información de Pago
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="pilates-card text-center">
+                    <h2 class="h5 fw-bold mb-2"><i class="bi bi-qr-code me-2 text-success"></i>Imagen de Código QR</h2>
+                    <p class="small text-muted mb-3">
+                        Subí la foto o captura del QR de Mercado Pago / banco para que los clientes puedan escanearlo directamente desde la pantalla.
+                    </p>
+
+                    @if (!string.IsNullOrWhiteSpace(_pagoQrDataUrl))
+                    {
+                        <div class="p-3 rounded-4 border bg-white d-inline-block mb-3">
+                            <img src="@_pagoQrDataUrl" alt="Código QR de pago" style="max-width:220px;max-height:220px;object-fit:contain;" />
+                        </div>
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => _pagoQrDataUrl = string.Empty">
+                                <i class="bi bi-trash me-1"></i> Quitar imagen QR
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="p-4 rounded-4 border border-dashed mb-3 text-muted" style="background:var(--bg-canvas);">
+                            <i class="bi bi-qr-code display-4 d-block mb-2 opacity-50"></i>
+                            <div class="small">Todavía no cargaste una imagen de QR</div>
+                        </div>
+                    }
+
+                    <label class="btn btn-soft-brand w-100" style="cursor:pointer;">
+                        <i class="bi bi-upload me-1"></i> Seleccionar imagen QR (PNG / JPG)
+                        <InputFile OnChange="CargarImagenQrAsync" accept="image/*" style="display:none;" />
+                    </label>
+                    <div class="small text-muted mt-2">Tamaño máximo recomendado: 200 KB</div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (AuthService.EsAdmin)
     {
         <div class="row g-4">
             <div class="col-lg-7">
@@ -270,7 +443,7 @@
 </AuthGuard>
 
 @code {
-    private string _tab = "usuarios";
+    private string _tab = "sucursales";
     private string? _mensaje;
     private bool _esError;
 
@@ -290,16 +463,45 @@
     // Form sucursal
     private Sucursal _sucursalEditando = new() { Id = string.Empty };
 
+    // Form info de pago
+    private string _pagoSucursalId = string.Empty;
+    private string _pagoAlias = string.Empty;
+    private string _pagoCbu = string.Empty;
+    private string _pagoTitular = string.Empty;
+    private string _pagoWhatsapp = Sucursal.DefaultWhatsappContacto;
+    private string _pagoInstrucciones = string.Empty;
+    private string _pagoQrDataUrl = string.Empty;
+    private int _pagoDiasAnticipacion = Sucursal.DefaultDiasAnticipacionPago;
+    private bool _aplicarPagoATodas = true;
+    private bool _guardandoPago;
+
     protected override async Task OnInitializedAsync()
     {
+        _tab = AuthService.EsAdmin ? "usuarios" : "sucursales";
         await CargarTodoAsync();
     }
 
     private async Task CargarTodoAsync()
     {
-        _usuarios = (await UsuarioRepo.GetAllAsync()).OrderByDescending(u => u.EsAdminProtegido).ThenBy(u => u.NombreUsuario).ToList();
+        _usuarios = AuthService.EsAdmin ? await GestionService.ObtenerUsuariosVisiblesAsync() : [];
         _sucursales = (await SucursalRepo.GetAllAsync()).OrderBy(s => s.Nombre).ToList();
         _config = await DataStoreManager.GetConfigAsync();
+
+        if (_sucursales.Count > 0)
+        {
+            var actual = _sucursales.FirstOrDefault(s => s.Id == _pagoSucursalId) ?? _sucursales[0];
+            CargarFormPagoDesdeSucursal(actual);
+        }
+    }
+
+    private string ObtenerLinkAccesoSucursal(Sucursal s) =>
+        $"{Nav.BaseUri.TrimEnd('/')}/acceso?sucursal={Uri.EscapeDataString(s.Id)}";
+
+    private async Task CopiarTextoAsync(string texto, string etiqueta)
+    {
+        await JS.InvokeVoidAsync("gymStorage.copyText", texto);
+        _esError = false;
+        _mensaje = $"Link de acceso para {etiqueta} copiado al portapapeles.";
     }
 
     private void ToggleSucursalUsuario(string id)
@@ -370,7 +572,14 @@
         Direccion = s.Direccion,
         Telefono = s.Telefono,
         Activa = s.Activa,
-        FechaCreacionUtc = s.FechaCreacionUtc
+        FechaCreacionUtc = s.FechaCreacionUtc,
+        AliasPago = s.AliasPago,
+        CbuPago = s.CbuPago,
+        TitularPago = s.TitularPago,
+        QrImagenDataUrl = s.QrImagenDataUrl,
+        WhatsappContacto = s.WhatsappContacto,
+        InstruccionesPago = s.InstruccionesPago,
+        DiasAnticipacionPago = s.DiasAnticipacionPago
     };
 
     private async Task GuardarSucursalAsync()
@@ -394,6 +603,103 @@
         _esError = !res.Exito;
         _mensaje = res.Mensaje;
         await CargarTodoAsync();
+    }
+
+    private void SeleccionarSucursalPago(ChangeEventArgs e)
+    {
+        var id = e.Value?.ToString() ?? string.Empty;
+        var suc = _sucursales.FirstOrDefault(s => s.Id == id);
+        if (suc is not null)
+            CargarFormPagoDesdeSucursal(suc);
+    }
+
+    private void CargarFormPagoDesdeSucursal(Sucursal s)
+    {
+        _pagoSucursalId = s.Id;
+        _pagoAlias = s.AliasPago;
+        _pagoCbu = s.CbuPago;
+        _pagoTitular = s.TitularPago;
+        _pagoWhatsapp = string.IsNullOrWhiteSpace(s.WhatsappContacto) ? Sucursal.DefaultWhatsappContacto : s.WhatsappContacto;
+        _pagoInstrucciones = s.InstruccionesPago;
+        _pagoQrDataUrl = s.QrImagenDataUrl;
+        _pagoDiasAnticipacion = s.DiasAnticipacionPago;
+    }
+
+    private async Task CargarImagenQrAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file.Size > 350 * 1024)
+            {
+                _esError = true;
+                _mensaje = "La imagen del QR supera los 350 KB. Usá una captura o imagen más liviana para que sincronice rápido en Google Sheets.";
+                return;
+            }
+
+            await using var stream = file.OpenReadStream(maxAllowedSize: 350 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var base64 = Convert.ToBase64String(ms.ToArray());
+            var mime = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
+            _pagoQrDataUrl = $"data:{mime};base64,{base64}";
+            _esError = false;
+            _mensaje = "Imagen QR cargada. Presioná 'Guardar Información de Pago' para aplicarla.";
+        }
+        catch (Exception ex)
+        {
+            _esError = true;
+            _mensaje = $"No se pudo leer la imagen del QR: {ex.Message}";
+        }
+    }
+
+    private async Task GuardarInfoPagoAsync()
+    {
+        _guardandoPago = true;
+        try
+        {
+            var objetivos = _aplicarPagoATodas
+                ? _sucursales
+                : _sucursales.Where(s => s.Id == _pagoSucursalId).ToList();
+
+            foreach (var suc in objetivos)
+            {
+                var copia = new Sucursal
+                {
+                    Id = suc.Id,
+                    Nombre = suc.Nombre,
+                    Direccion = suc.Direccion,
+                    Telefono = suc.Telefono,
+                    Activa = suc.Activa,
+                    FechaCreacionUtc = suc.FechaCreacionUtc,
+                    AliasPago = _pagoAlias,
+                    CbuPago = _pagoCbu,
+                    TitularPago = _pagoTitular,
+                    QrImagenDataUrl = _pagoQrDataUrl,
+                    WhatsappContacto = _pagoWhatsapp,
+                    InstruccionesPago = _pagoInstrucciones,
+                    DiasAnticipacionPago = AuthService.EsAdmin ? _pagoDiasAnticipacion : suc.DiasAnticipacionPago
+                };
+
+                var res = await GestionService.GuardarSucursalAsync(copia);
+                if (!res.Exito)
+                {
+                    _esError = true;
+                    _mensaje = res.Mensaje;
+                    return;
+                }
+            }
+
+            await CargarTodoAsync();
+            _esError = false;
+            _mensaje = _aplicarPagoATodas
+                ? "Información de pago actualizada en todas las sucursales."
+                : "Información de pago guardada correctamente.";
+        }
+        finally
+        {
+            _guardandoPago = false;
+        }
     }
 
     private async Task GuardarConfigAsync()

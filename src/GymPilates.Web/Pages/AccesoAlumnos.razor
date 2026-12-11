@@ -7,28 +7,31 @@
 @inject IDataStoreManager DataStoreManager
 @inject IAuthService AuthService
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Control de Acceso · Kontrolle Pilates</PageTitle>
 
 <div class="kiosk-shell">
-    <div class="w-100 d-flex justify-content-between align-items-center mb-3" style="max-width:680px;">
+    <div class="w-100 d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2" style="max-width:680px;">
         <div class="d-flex align-items-center gap-2">
             <span class="boot-logo" style="width:42px;height:42px;font-size:1.25rem;border-radius:12px;">
                 <i class="bi bi-flower1"></i>
             </span>
             <div>
                 <div class="fw-bold font-heading">@_nombreGimnasio</div>
-                <div class="small text-muted">Ventana de Acceso Alumnos</div>
+                <div class="small text-muted">
+                    Ventana de Acceso Alumnos @(SucursalActual is not null ? $"· {SucursalActual.Nombre}" : "")
+                </div>
             </div>
         </div>
 
         <div class="d-flex align-items-center gap-2">
-            @if (_sucursales.Count > 1)
+            @if (_sucursales.Count > 0)
             {
-                <select class="form-select form-select-sm" style="width:auto;" @bind="_sucursalSeleccionadaId">
+                <select class="form-select form-select-sm fw-semibold" style="width:auto;" @bind="_sucursalSeleccionadaId" aria-label="Sucursal">
                     @foreach (var s in _sucursales)
                     {
-                        <option value="@s.Id">@s.Nombre</option>
+                        <option value="@s.Id">Sucursal: @s.Nombre</option>
                     }
                 </select>
             }
@@ -39,13 +42,162 @@
     </div>
 
     <div class="kiosk-card">
-        @if (_modoAutoAlta)
+        @if (_mostrarInformarPago && _ficha is not null)
+        {
+            var sucursalPago = ObtenerSucursalDeFicha();
+            var wspNumero = string.IsNullOrWhiteSpace(sucursalPago?.WhatsappContacto)
+                ? Sucursal.DefaultWhatsappContacto
+                : sucursalPago.WhatsappContacto;
+            var wspLimpio = new string(wspNumero.Where(char.IsDigit).ToArray());
+
+            <div class="text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                     style="width:72px;height:72px;background:#DCFCE7;color:#15803D;font-size:2.2rem;">
+                    <i class="bi bi-whatsapp"></i>
+                </div>
+                <h2 class="h3 fw-bold mb-2">Informá tu Pago por WhatsApp</h2>
+                <p class="text-muted mb-3">
+                    Enviá el comprobante desde tu celular escribiendo a este número de WhatsApp e indicando tu <strong>Nombre (@_ficha.Alumno.NombreCompleto)</strong> y <strong>DNI (@_ficha.Alumno.Dni)</strong>:
+                </p>
+
+                <div class="p-4 rounded-4 mb-3 border border-success" style="background:#ECFDF5;">
+                    <div class="small text-uppercase fw-bold text-success mb-1">Número de WhatsApp de Contacto</div>
+                    <div class="fw-bold font-heading text-dark" style="font-size:clamp(1.75rem, 5vw, 2.6rem);letter-spacing:0.03em;">
+                        @wspNumero
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_avisoCopia))
+                {
+                    <div class="alert alert-success py-2 small rounded-3 mb-3">@_avisoCopia</div>
+                }
+
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                    <button type="button" class="btn btn-soft-brand" @onclick='() => CopiarDatoAsync(wspNumero, "Número de WhatsApp")'>
+                        <i class="bi bi-clipboard me-1"></i> Copiar número
+                    </button>
+                    @if (!string.IsNullOrWhiteSpace(wspLimpio))
+                    {
+                        var textoWsp = Uri.EscapeDataString($"Hola! Soy {_ficha.Alumno.NombreCompleto} (DNI {_ficha.Alumno.Dni}, Sucursal {_ficha.SucursalNombre}). Adjunto comprobante de pago de cuota.");
+                        <a href="@($"https://wa.me/{wspLimpio}?text={textoWsp}")" target="_blank" rel="noopener noreferrer" class="btn btn-success">
+                            <i class="bi bi-whatsapp me-1"></i> Abrir WhatsApp
+                        </a>
+                    }
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" @onclick="() => _mostrarInformarPago = false">
+                        <i class="bi bi-arrow-left me-1"></i> Volver a datos de pago
+                    </button>
+                    <button type="button" class="btn btn-brand flex-fill" @onclick="NuevaConsulta">
+                        <i class="bi bi-check2-circle me-1"></i> Finalizar
+                    </button>
+                </div>
+            </div>
+        }
+        else if (_mostrarPago && _ficha is not null)
+        {
+            var sucursalPago = ObtenerSucursalDeFicha();
+            var totalMensual = _ficha.EstadoCuota.GruposEvaluados.Sum(g => g.PrecioMensual);
+
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">Pago de Cuota</span>
+                    <h2 class="h4 fw-bold mb-0">@_ficha.Alumno.NombreCompleto</h2>
+                    <div class="small text-muted">DNI @_ficha.Alumno.Dni · Sucursal @_ficha.SucursalNombre</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => _mostrarPago = false">
+                    <i class="bi bi-arrow-left me-1"></i> Volver
+                </button>
+            </div>
+
+            @if (totalMensual > 0)
+            {
+                <div class="p-3 rounded-4 mb-3 d-flex justify-content-between align-items-center" style="background:#ECFDF5;border:1px solid #A7F3D0;">
+                    <div>
+                        <div class="small text-success fw-semibold">Monto mensual de tu programa</div>
+                        <div class="small text-muted">@string.Join(" + ", _ficha.EstadoCuota.GruposEvaluados.Select(g => g.NombreGrupo))</div>
+                    </div>
+                    <div class="fs-3 fw-bold text-success">$@totalMensual.ToString("N0")</div>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(sucursalPago?.QrImagenDataUrl))
+            {
+                <div class="text-center p-3 rounded-4 border bg-white mb-3">
+                    <div class="small fw-semibold text-muted mb-2">Escaneá este código QR con tu celular</div>
+                    <img src="@sucursalPago.QrImagenDataUrl" alt="Código QR de pago" style="max-width:240px;max-height:240px;object-fit:contain;" />
+                </div>
+            }
+
+            <div class="p-3 rounded-4 border mb-3" style="background:var(--bg-canvas);">
+                @if (!string.IsNullOrWhiteSpace(sucursalPago?.AliasPago))
+                {
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <div class="small text-muted">Alias para transferir</div>
+                            <div class="fs-4 fw-bold text-dark font-heading">@sucursalPago.AliasPago</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-soft-brand" @onclick='() => CopiarDatoAsync(sucursalPago.AliasPago, "Alias")'>
+                            <i class="bi bi-clipboard me-1"></i> Copiar Alias
+                        </button>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(sucursalPago?.CbuPago))
+                {
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <div class="small text-muted">CBU / CVU</div>
+                            <div class="fw-semibold text-dark">@sucursalPago.CbuPago</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => CopiarDatoAsync(sucursalPago.CbuPago, "CBU")'>
+                            <i class="bi bi-clipboard"></i>
+                        </button>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(sucursalPago?.TitularPago))
+                {
+                    <div class="small text-muted mb-2">
+                        Titular: <strong class="text-dark">@sucursalPago.TitularPago</strong>
+                    </div>
+                }
+
+                @if (string.IsNullOrWhiteSpace(sucursalPago?.AliasPago) &&
+                     string.IsNullOrWhiteSpace(sucursalPago?.CbuPago) &&
+                     string.IsNullOrWhiteSpace(sucursalPago?.QrImagenDataUrl))
+                {
+                    <div class="small text-muted">
+                        Consultá el Alias o QR en recepción y luego tocá <strong>Informar Pago</strong> para enviarnos tu comprobante.
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(sucursalPago?.InstruccionesPago))
+                {
+                    <div class="small text-muted border-top pt-2 mt-2">
+                        <i class="bi bi-info-circle me-1 text-success"></i>@sucursalPago.InstruccionesPago
+                    </div>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_avisoCopia))
+            {
+                <div class="alert alert-success py-2 small rounded-3 mb-3">@_avisoCopia</div>
+            }
+
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-brand btn-lg" @onclick="AbrirInformarPago">
+                    <i class="bi bi-whatsapp me-2"></i>Informar Pago
+                </button>
+            </div>
+        }
+        else if (_modoAutoAlta)
         {
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
                     <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">Alumno Nuevo</span>
                     <h1 class="h4 fw-bold mb-0">Alta de Alumno · DNI @_dniNuevo</h1>
-                    <p class="small text-muted mb-0">Completá tus datos y elegí tu programa de pilates</p>
+                    <p class="small text-muted mb-0">Completá tus datos, elegí tu sucursal y tu programa de pilates</p>
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="NuevaConsulta">
                     <i class="bi bi-arrow-left me-1"></i> Volver
@@ -64,10 +216,19 @@
                     <input class="form-control" @bind="_altaApellido" placeholder="Ej: Fernández" />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small fw-semibold">Teléfono / WhatsApp</label>
-                    <input class="form-control" @bind="_altaTelefono" placeholder="Ej: 11 5555-1234" />
+                    <label class="form-label small fw-semibold">Sucursal *</label>
+                    <select class="form-select" @bind="_altaSucursalId">
+                        @foreach (var s in _sucursales)
+                        {
+                            <option value="@s.Id">@s.Nombre</option>
+                        }
+                    </select>
                 </div>
                 <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Teléfono / WhatsApp</label>
+                    <input class="form-control" @bind="_altaTelefono" placeholder="Ej: 3754 55-1234" />
+                </div>
+                <div class="col-12">
                     <label class="form-label small fw-semibold">Email (opcional)</label>
                     <input type="email" class="form-control" @bind="_altaEmail" placeholder="ejemplo@mail.com" />
                 </div>
@@ -78,16 +239,16 @@
                     <i class="bi bi-calendar2-week me-1 text-success"></i>Seleccioná tu programa / grupo *
                 </label>
 
-                @if (GruposDisponibles.Count == 0)
+                @if (GruposDisponiblesAlta.Count == 0)
                 {
                     <div class="alert alert-warning small rounded-3">
-                        No hay programas cargados todavía. Consultá en recepción.
+                        No hay programas cargados todavía para esta sucursal. Consultá en recepción.
                     </div>
                 }
                 else
                 {
                     <div class="d-flex flex-column gap-2">
-                        @foreach (var g in GruposDisponibles)
+                        @foreach (var g in GruposDisponiblesAlta)
                         {
                             var seleccionado = _altaGrupoIds.Contains(g.Id);
                             <button type="button"
@@ -181,6 +342,12 @@
         else
         {
             var habilitado = _ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+            var sucursalFicha = ObtenerSucursalDeFicha();
+            var diasAnticipacion = sucursalFicha?.DiasAnticipacionPago ?? Sucursal.DefaultDiasAnticipacionPago;
+            int? diasRestantes = _ficha.EstadoCuota.ProximoVencimiento.HasValue
+                ? _ficha.EstadoCuota.ProximoVencimiento.Value.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber
+                : null;
+            var prontoAVencer = habilitado && diasRestantes.HasValue && diasRestantes.Value <= diasAnticipacion;
 
             @if (!string.IsNullOrWhiteSpace(_mensajeExitoAlta))
             {
@@ -196,10 +363,28 @@
                     @(habilitado ? "ALUMNO HABILITADO" : "ACCESO DENEGADO")
                 </h2>
                 <p class="fw-semibold fs-5 mb-1">
-                    @(habilitado ? "¡Bienvenido/a! Tu cuota está al día." : "Hablar con administración")
+                    @(habilitado ? "¡Bienvenido/a! Tu cuota está al día." : "Hablar con administración o abonar cuota")
                 </p>
                 <div class="small opacity-75">@_ficha.EstadoCuota.Detalle</div>
             </div>
+
+            @if (prontoAVencer)
+            {
+                <div class="alert alert-warning rounded-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <i class="bi bi-clock-history me-1"></i>
+                        <strong>
+                            @(diasRestantes == 0
+                                ? "¡Tu cuota vence hoy!"
+                                : $"Tu cuota vence en {diasRestantes} {(diasRestantes == 1 ? "día" : "días")}.")
+                        </strong>
+                        Ya podés abonar la cuota siguiente.
+                    </div>
+                    <button type="button" class="btn btn-brand btn-sm" @onclick="AbrirPantallaPago">
+                        <i class="bi bi-qr-code-scan me-1"></i> Pagar Cuota Siguiente
+                    </button>
+                </div>
+            }
 
             <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded-4 mb-3" style="background:var(--bg-canvas);border:1px solid var(--border-soft);">
                 <div>
@@ -245,8 +430,11 @@
                 </div>
             }
 
-            <div class="d-grid">
-                <button class="btn btn-brand btn-lg" @onclick="NuevaConsulta">
+            <div class="d-grid gap-2">
+                <button type="button" class="btn @(habilitado && !prontoAVencer ? "btn-soft-brand" : "btn-brand") btn-lg" @onclick="AbrirPantallaPago">
+                    <i class="bi bi-qr-code-scan me-2"></i>@(prontoAVencer ? "Pagar Cuota Siguiente" : "Pagar Cuota")
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-lg" @onclick="NuevaConsulta">
                     <i class="bi bi-arrow-repeat me-2"></i>Siguiente Alumno
                 </button>
             </div>
@@ -258,9 +446,12 @@
     private string _dniInput = string.Empty;
     private string? _error;
     private string? _mensajeExitoAlta;
+    private string? _avisoCopia;
     private bool _consultando;
     private bool _modoAutoAlta;
     private bool _guardandoAlta;
+    private bool _mostrarPago;
+    private bool _mostrarInformarPago;
     private FichaAlumnoDto? _ficha;
     private List<Sucursal> _sucursales = [];
     private List<Grupo> _grupos = [];
@@ -271,14 +462,28 @@
     private string _dniNuevo = string.Empty;
     private string _altaNombre = string.Empty;
     private string _altaApellido = string.Empty;
+    private string _altaSucursalId = string.Empty;
     private string _altaTelefono = string.Empty;
     private string _altaEmail = string.Empty;
     private HashSet<string> _altaGrupoIds = [];
 
-    private List<Grupo> GruposDisponibles => _grupos
-        .Where(g => g.Activo && (string.IsNullOrWhiteSpace(_sucursalSeleccionadaId) || g.SucursalId == _sucursalSeleccionadaId))
-        .OrderBy(g => g.Nombre)
-        .ToList();
+    private Sucursal? SucursalActual => _sucursales.FirstOrDefault(s => s.Id == _sucursalSeleccionadaId);
+
+    private List<Grupo> GruposDisponiblesAlta
+    {
+        get
+        {
+            var deSucursal = _grupos
+                .Where(g => g.Activo && (string.IsNullOrWhiteSpace(_altaSucursalId) || g.SucursalId == _altaSucursalId))
+                .OrderBy(g => g.Nombre)
+                .ToList();
+
+            // Si la sucursal aún no tiene grupos propios, mostrar todos los activos para no bloquear el alta
+            return deSucursal.Count > 0
+                ? deSucursal
+                : _grupos.Where(g => g.Activo).OrderBy(g => g.Nombre).ToList();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -286,9 +491,41 @@
         if (!string.IsNullOrWhiteSpace(cfg.NombreGimnasio))
             _nombreGimnasio = cfg.NombreGimnasio;
 
-        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
-        _sucursalSeleccionadaId = AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id;
+        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).OrderBy(s => s.Nombre).ToList();
         _grupos = (await GrupoRepo.GetAllAsync()).Where(g => g.Activo).ToList();
+
+        // Leer ?sucursal=... del link directo para preseleccionar la sucursal de esa PC
+        var sucursalParam = LeerQueryParam(Nav.Uri, "sucursal");
+        if (!string.IsNullOrWhiteSpace(sucursalParam))
+        {
+            var encontrada = _sucursales.FirstOrDefault(s =>
+                string.Equals(s.Id, sucursalParam, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(s.Nombre, sucursalParam, StringComparison.OrdinalIgnoreCase));
+            if (encontrada is not null)
+                _sucursalSeleccionadaId = encontrada.Id;
+        }
+
+        _sucursalSeleccionadaId ??= AuthService.SucursalActivaId ?? _sucursales.FirstOrDefault()?.Id;
+    }
+
+    private static string? LeerQueryParam(string uri, string key)
+    {
+        var idx = uri.IndexOf('?');
+        if (idx < 0 || idx == uri.Length - 1) return null;
+        var query = uri[(idx + 1)..];
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = pair.Split('=', 2);
+            if (kv.Length == 2 && string.Equals(Uri.UnescapeDataString(kv[0]), key, StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(kv[1]);
+        }
+        return null;
+    }
+
+    private Sucursal? ObtenerSucursalDeFicha()
+    {
+        if (_ficha is null) return SucursalActual;
+        return _sucursales.FirstOrDefault(s => s.Id == _ficha.Alumno.SucursalId) ?? SucursalActual;
     }
 
     private void AgregarDigito(string d)
@@ -319,6 +556,8 @@
     {
         _error = null;
         _mensajeExitoAlta = null;
+        _mostrarPago = false;
+        _mostrarInformarPago = false;
 
         var dniNormalizado = Alumno.NormalizarDni(_dniInput);
         if (dniNormalizado.Length < 6)
@@ -337,10 +576,11 @@
             }
             else
             {
-                // DNI no registrado: abrir auto-alta permitiendo elegir un programa existente
+                // DNI no registrado: abrir auto-alta permitiendo elegir sucursal y programa existente
                 _dniNuevo = dniNormalizado;
                 _altaNombre = string.Empty;
                 _altaApellido = string.Empty;
+                _altaSucursalId = _sucursalSeleccionadaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty;
                 _altaTelefono = string.Empty;
                 _altaEmail = string.Empty;
                 _altaGrupoIds = [];
@@ -364,7 +604,7 @@
             return;
         }
 
-        if (_altaGrupoIds.Count == 0 && GruposDisponibles.Count > 0)
+        if (_altaGrupoIds.Count == 0 && GruposDisponiblesAlta.Count > 0)
         {
             _error = "Seleccioná al menos un programa de la lista.";
             return;
@@ -380,7 +620,9 @@
                 Apellido = _altaApellido,
                 Telefono = _altaTelefono,
                 Email = _altaEmail,
-                SucursalId = _sucursalSeleccionadaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty,
+                SucursalId = string.IsNullOrWhiteSpace(_altaSucursalId)
+                    ? (_sucursalSeleccionadaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty)
+                    : _altaSucursalId,
                 GrupoIds = _altaGrupoIds.ToList(),
                 RegistrarPagoInicial = false
             };
@@ -394,7 +636,7 @@
 
             _modoAutoAlta = false;
             _ficha = res.Data;
-            _mensajeExitoAlta = "¡Te registraste con éxito! Acercate a recepción para abonar tu cuota y quedar habilitado/a.";
+            _mensajeExitoAlta = "¡Te registraste con éxito! Tocá 'Pagar Cuota' para ver el QR / Alias o acercate a recepción.";
         }
         finally
         {
@@ -402,13 +644,35 @@
         }
     }
 
+    private void AbrirPantallaPago()
+    {
+        _avisoCopia = null;
+        _mostrarInformarPago = false;
+        _mostrarPago = true;
+    }
+
+    private void AbrirInformarPago()
+    {
+        _avisoCopia = null;
+        _mostrarInformarPago = true;
+    }
+
+    private async Task CopiarDatoAsync(string texto, string etiqueta)
+    {
+        await JS.InvokeVoidAsync("gymStorage.copyText", texto);
+        _avisoCopia = $"¡{etiqueta} copiado!";
+    }
+
     private void NuevaConsulta()
     {
         _ficha = null;
         _modoAutoAlta = false;
+        _mostrarPago = false;
+        _mostrarInformarPago = false;
         _dniInput = string.Empty;
         _error = null;
         _mensajeExitoAlta = null;
+        _avisoCopia = null;
     }
 
     private async Task VolverAdminAsync()

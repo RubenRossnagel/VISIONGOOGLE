@@ -57,14 +57,11 @@ else
                     <span>Informes y Gráficos</span>
                 </NavLink>
 
-                @if (AuthService.EsAdmin)
-                {
-                    <div class="sidebar-section-label">Configuración Admin</div>
-                    <NavLink class="sidebar-link" href="administracion">
-                        <i class="bi bi-shield-lock"></i>
-                        <span>Admin y Sucursales</span>
-                    </NavLink>
-                }
+                <div class="sidebar-section-label">Configuración</div>
+                <NavLink class="sidebar-link" href="administracion">
+                    <i class="bi bi-shield-lock"></i>
+                    <span>@(AuthService.EsAdmin ? "Admin, Sucursales y Pagos" : "Sucursales y Pagos")</span>
+                </NavLink>
             </nav>
 
             <div class="sidebar-footer">
