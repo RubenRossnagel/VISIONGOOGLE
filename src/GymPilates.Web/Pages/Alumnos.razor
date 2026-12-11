@@ -31,8 +31,10 @@
             <div class="col-md-4">
                 <select class="form-select" @bind="_filtroEstado">
                     <option value="todos">Todos los estados (@_fichas.Count)</option>
-                    <option value="habilitados">Habilitados (@_fichas.Count(f => f.EstadoCuota.Estado == EstadoAlumno.Habilitado))</option>
+                    <option value="pendientes">Pendientes de aprobación (@_fichas.Count(f => f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente))</option>
+                    <option value="habilitados">Habilitados (@_fichas.Count(f => f.Alumno.Activo && f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Aprobado && f.EstadoCuota.Estado == EstadoAlumno.Habilitado))</option>
                     <option value="denegados">Acceso denegado / Vencidos (@_fichas.Count(f => f.EstadoCuota.Estado == EstadoAlumno.AccesoDenegado))</option>
+                    <option value="rechazados">Rechazados / Inhabilitados (@_fichas.Count(f => !f.Alumno.Activo || f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado))</option>
                 </select>
             </div>
             <div class="col-md-2 text-md-end">
@@ -91,14 +93,45 @@
                                     }
                                 </td>
                                 <td>
-                                    <span class="@(ok ? "badge-ok" : "badge-denied")">
-                                        @(ok ? "Alumno habilitado" : "Acceso denegado")
-                                    </span>
+                                    @if (!f.Alumno.Activo || f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado)
+                                    {
+                                        <span class="badge bg-danger">Rechazado / Inhabilitado</span>
+                                    }
+                                    else if (f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente)
+                                    {
+                                        <span class="badge bg-warning text-dark">Pendiente de aprobación</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="@(ok ? "badge-ok" : "badge-denied")">
+                                            @(ok ? "Aprobado · Habilitado" : "Aprobado · Cuota vencida")
+                                        </span>
+                                    }
                                 </td>
                                 <td class="small fw-semibold">
                                     @(f.EstadoCuota.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "-")
                                 </td>
                                 <td class="text-end text-nowrap">
+                                    @if (AuthService.EsAdmin)
+                                    {
+                                        <div class="btn-group btn-group-sm me-1" role="group" aria-label="Estado de aprobación">
+                                            <button class="btn @(f.Alumno.Activo && f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Aprobado ? "btn-success" : "btn-outline-success")"
+                                                    title="Aprobar alumno"
+                                                    @onclick="() => CambiarAprobacionAsync(f.Alumno, EstadoAprobacionAlumno.Aprobado)">
+                                                <i class="bi bi-check-lg"></i>
+                                            </button>
+                                            <button class="btn @(f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente ? "btn-warning" : "btn-outline-warning")"
+                                                    title="Marcar como pendiente"
+                                                    @onclick="() => CambiarAprobacionAsync(f.Alumno, EstadoAprobacionAlumno.Pendiente)">
+                                                <i class="bi bi-hourglass-split"></i>
+                                            </button>
+                                            <button class="btn @(!f.Alumno.Activo || f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado ? "btn-danger" : "btn-outline-danger")"
+                                                    title="Rechazar e inhabilitar alumno"
+                                                    @onclick="() => CambiarAprobacionAsync(f.Alumno, EstadoAprobacionAlumno.Rechazado)">
+                                                <i class="bi bi-slash-circle"></i>
+                                            </button>
+                                        </div>
+                                    }
                                     <button class="btn btn-sm btn-soft-brand" @onclick="() => AbrirFicha(f.Alumno.Dni)">
                                         <i class="bi bi-cash-coin me-1"></i>Ver / Cobrar
                                     </button>
@@ -129,8 +162,10 @@
     private List<FichaAlumnoDto> Filtrados => _fichas
         .Where(f => _filtroEstado switch
         {
-            "habilitados" => f.EstadoCuota.Estado == EstadoAlumno.Habilitado,
+            "pendientes" => f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente,
+            "habilitados" => f.Alumno.Activo && f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Aprobado && f.EstadoCuota.Estado == EstadoAlumno.Habilitado,
             "denegados" => f.EstadoCuota.Estado == EstadoAlumno.AccesoDenegado,
+            "rechazados" => !f.Alumno.Activo || f.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado,
             _ => true
         })
         .Where(f => string.IsNullOrWhiteSpace(_filtroTexto) ||
@@ -163,6 +198,14 @@
         var cfg = await DataStoreManager.GetConfigAsync();
         var msg = WhatsAppService.BuildRecordatorioAlumnoMessage(ficha, cfg.NombreGimnasio);
         await WhatsAppService.ShareTextAsync(msg, ficha.Alumno.Telefono);
+    }
+
+    private async Task CambiarAprobacionAsync(Alumno alumno, EstadoAprobacionAlumno nuevoEstado)
+    {
+        alumno.EstadoAprobacion = nuevoEstado;
+        alumno.Activo = nuevoEstado != EstadoAprobacionAlumno.Rechazado;
+        await AlumnoRepo.UpsertAsync(alumno);
+        await CargarAsync();
     }
 
     private async Task EliminarAlumnoAsync(string alumnoId)

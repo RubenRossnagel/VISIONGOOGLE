@@ -22,10 +22,8 @@ public sealed class ControlAccesoService(
         if (ficha is null)
             return ResultadoOperacion<FichaAlumnoDto>.Fail($"No encontramos un alumno registrado con DNI {normalizado}. Consultá en recepción.");
 
-        if (!ficha.Alumno.Activo)
-            return ResultadoOperacion<FichaAlumnoDto>.Fail("El perfil del alumno se encuentra inactivo. Hablar con administración.");
-
-        var habilitado = ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+        var aprobado = ficha.Alumno.Activo && ficha.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Aprobado;
+        var habilitado = aprobado && ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
 
         if (registrarAsistencia)
         {
@@ -37,6 +35,14 @@ public sealed class ControlAccesoService(
 
             if (!yaIngresoHoy)
             {
+                var motivo = habilitado
+                    ? "Ingreso habilitado por DNI"
+                    : !ficha.Alumno.Activo || ficha.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado
+                        ? "Acceso denegado: usuario inhabilitado"
+                        : ficha.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente
+                            ? "Acceso denegado: pendiente de aprobación"
+                            : "Acceso denegado por cuota vencida";
+
                 var asistencia = new Asistencia
                 {
                     AlumnoId = ficha.Alumno.Id,
@@ -44,7 +50,7 @@ public sealed class ControlAccesoService(
                     SucursalId = string.IsNullOrWhiteSpace(sucursalId) ? ficha.Alumno.SucursalId : sucursalId,
                     FechaHoraLocal = DateTime.Now,
                     AccesoPermitido = habilitado,
-                    Observacion = habilitado ? "Ingreso habilitado por DNI" : "Acceso denegado por cuota vencida"
+                    Observacion = motivo
                 };
 
                 await asistenciaRepo.AddAsync(asistencia);

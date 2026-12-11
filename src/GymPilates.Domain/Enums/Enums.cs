@@ -12,6 +12,13 @@ public enum EstadoAlumno
     AccesoDenegado = 2
 }
 
+public enum EstadoAprobacionAlumno
+{
+    Aprobado = 1,
+    Pendiente = 2,
+    Rechazado = 3
+}
+
 public enum MetodoPago
 {
     Efectivo = 1,

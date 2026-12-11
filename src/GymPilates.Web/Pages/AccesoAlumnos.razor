@@ -341,7 +341,9 @@
         }
         else
         {
-            var habilitado = _ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
+            var esRechazado = !_ficha.Alumno.Activo || _ficha.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Rechazado;
+            var esPendiente = !esRechazado && _ficha.Alumno.EstadoAprobacion == EstadoAprobacionAlumno.Pendiente;
+            var habilitado = !esRechazado && !esPendiente && _ficha.EstadoCuota.Estado == EstadoAlumno.Habilitado;
             var sucursalFicha = ObtenerSucursalDeFicha();
             var diasAnticipacion = sucursalFicha?.DiasAnticipacionPago ?? Sucursal.DefaultDiasAnticipacionPago;
             int? diasRestantes = _ficha.EstadoCuota.ProximoVencimiento.HasValue
@@ -358,12 +360,18 @@
             }
 
             <div class="@(habilitado ? "status-banner-ok" : "status-banner-denied") text-center mb-4">
-                <i class="bi @(habilitado ? "bi-check-circle-fill" : "bi-x-octagon-fill") display-3 d-block mb-2"></i>
+                <i class="bi @(habilitado ? "bi-check-circle-fill" : esPendiente ? "bi-hourglass-split" : "bi-x-octagon-fill") display-3 d-block mb-2"></i>
                 <h2 class="fw-bold text-uppercase mb-1">
-                    @(habilitado ? "ALUMNO HABILITADO" : "ACCESO DENEGADO")
+                    @(habilitado ? "ALUMNO HABILITADO" : esRechazado ? "USUARIO INHABILITADO" : esPendiente ? "PENDIENTE DE APROBACIÓN" : "ACCESO DENEGADO")
                 </h2>
                 <p class="fw-semibold fs-5 mb-1">
-                    @(habilitado ? "¡Bienvenido/a! Tu cuota está al día." : "Hablar con administración o abonar cuota")
+                    @(habilitado
+                        ? "¡Bienvenido/a! Tu cuota está al día."
+                        : esRechazado
+                            ? "Tu cuenta fue inhabilitada. Hablar con administración."
+                            : esPendiente
+                                ? "Tu alta está pendiente de aprobación por administración."
+                                : "Hablar con administración o abonar cuota")
                 </p>
                 <div class="small opacity-75">@_ficha.EstadoCuota.Detalle</div>
             </div>
@@ -430,10 +438,44 @@
                 </div>
             }
 
+            <div class="p-3 rounded-4 mb-3 d-flex align-items-center justify-content-between gap-2 @(diasRestantes.HasValue && diasRestantes.Value >= 0 ? "border border-success bg-success-subtle text-success-emphasis" : "border bg-light text-muted")">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-calendar2-check fs-4"></i>
+                    <div>
+                        <div class="small fw-semibold">Estado de tu suscripción</div>
+                        <div class="fw-bold">
+                            @if (!diasRestantes.HasValue)
+                            {
+                                <span>Sin suscripción activa aún — aboná tu cuota para activar los días</span>
+                            }
+                            else if (diasRestantes.Value > 1)
+                            {
+                                <span>Te quedan @diasRestantes.Value días de suscripción (vence el @_ficha.EstadoCuota.ProximoVencimiento!.Value.ToString("dd/MM/yyyy"))</span>
+                            }
+                            else if (diasRestantes.Value == 1)
+                            {
+                                <span>Te queda 1 día de suscripción (vence mañana)</span>
+                            }
+                            else if (diasRestantes.Value == 0)
+                            {
+                                <span>Tu suscripción vence hoy (@_ficha.EstadoCuota.ProximoVencimiento!.Value.ToString("dd/MM/yyyy"))</span>
+                            }
+                            else
+                            {
+                                <span>Tu suscripción venció hace @Math.Abs(diasRestantes.Value) @(Math.Abs(diasRestantes.Value) == 1 ? "día" : "días")</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="d-grid gap-2">
-                <button type="button" class="btn @(habilitado && !prontoAVencer ? "btn-soft-brand" : "btn-brand") btn-lg" @onclick="AbrirPantallaPago">
-                    <i class="bi bi-qr-code-scan me-2"></i>@(prontoAVencer ? "Pagar Cuota Siguiente" : "Pagar Cuota")
-                </button>
+                @if (!esRechazado)
+                {
+                    <button type="button" class="btn @(habilitado && !prontoAVencer ? "btn-soft-brand" : "btn-brand") btn-lg" @onclick="AbrirPantallaPago">
+                        <i class="bi bi-qr-code-scan me-2"></i>@(prontoAVencer ? "Pagar Cuota Siguiente" : "Pagar Cuota")
+                    </button>
+                }
                 <button type="button" class="btn btn-outline-secondary btn-lg" @onclick="NuevaConsulta">
                     <i class="bi bi-arrow-repeat me-2"></i>Siguiente Alumno
                 </button>
@@ -624,7 +666,8 @@
                     ? (_sucursalSeleccionadaId ?? _sucursales.FirstOrDefault()?.Id ?? string.Empty)
                     : _altaSucursalId,
                 GrupoIds = _altaGrupoIds.ToList(),
-                RegistrarPagoInicial = false
+                RegistrarPagoInicial = false,
+                EstadoAprobacionInicial = EstadoAprobacionAlumno.Pendiente
             };
 
             var res = await AtencionService.RegistrarAlumnoAsync(req);

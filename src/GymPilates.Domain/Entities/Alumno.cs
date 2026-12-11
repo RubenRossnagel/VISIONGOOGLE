@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using GymPilates.Domain.Enums;
 
 namespace GymPilates.Domain.Entities;
 
@@ -13,6 +14,7 @@ public class Alumno
     public string SucursalId { get; set; } = string.Empty;
     public string Observaciones { get; set; } = string.Empty;
     public bool Activo { get; set; } = true;
+    public EstadoAprobacionAlumno EstadoAprobacion { get; set; } = EstadoAprobacionAlumno.Aprobado;
     public DateTime FechaAltaUtc { get; set; } = DateTime.UtcNow;
 
     public string NombreCompleto => $"{Nombre.Trim()} {Apellido.Trim()}".Trim();

@@ -65,7 +65,8 @@ public sealed class AtencionRapidaDniService(
             Email = request.Email.Trim(),
             SucursalId = request.SucursalId,
             Observaciones = request.Observaciones.Trim(),
-            Activo = true,
+            Activo = request.EstadoAprobacionInicial != EstadoAprobacionAlumno.Rechazado,
+            EstadoAprobacion = request.EstadoAprobacionInicial,
             FechaAltaUtc = DateTime.UtcNow
         };
 
