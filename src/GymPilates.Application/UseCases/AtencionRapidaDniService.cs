@@ -1,6 +1,7 @@
 using GymPilates.Application.Abstractions.Persistence;
 using GymPilates.Application.DTOs;
 using GymPilates.Domain.Entities;
+using GymPilates.Domain.Enums;
 using GymPilates.Domain.Services;
 
 namespace GymPilates.Application.UseCases;
