@@ -660,3 +660,62 @@ h1, h2, h3, h4, h5, .font-heading {
     border-color: var(--brand);
     background: var(--brand-soft);
 }
+
+/* Pantalla de pago por sucursal (Alias / Titular) */
+.payment-transfer-card {
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid #C9DFD2;
+    box-shadow: 0 12px 28px rgba(27, 67, 50, 0.08);
+    background: #FFFFFF;
+}
+
+.payment-transfer-header {
+    padding: 1rem 1.25rem;
+    background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 55%, #40916C 100%);
+    color: #FFFFFF;
+}
+
+.payment-transfer-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 1.2rem;
+}
+
+.payment-transfer-body {
+    padding: 1.25rem;
+    background: linear-gradient(180deg, #F7FBF8 0%, #FFFFFF 55%);
+}
+
+.payment-alias-block {
+    text-align: center;
+    padding: 1rem 0.75rem;
+    border-radius: 16px;
+    background: #FFFFFF;
+    border: 1px dashed #A7C7B5;
+}
+
+.payment-alias-value {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: clamp(1.35rem, 4vw, 1.85rem);
+    font-weight: 800;
+    color: #1B4332;
+    letter-spacing: 0.02em;
+    word-break: break-word;
+}
+
+.payment-titular-block {
+    text-align: center;
+}
+
+.payment-titular-value {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #1E293B;
+}

@@ -99,12 +99,19 @@
         {
             var sucursalPago = ObtenerSucursalDeFicha();
             var totalMensual = _ficha.EstadoCuota.GruposEvaluados.Sum(g => g.PrecioMensual);
+            var tieneQr = !string.IsNullOrWhiteSpace(sucursalPago?.QrImagenDataUrl);
+            var tieneAlias = !string.IsNullOrWhiteSpace(sucursalPago?.AliasPago);
+            var tieneCbu = !string.IsNullOrWhiteSpace(sucursalPago?.CbuPago);
+            var tieneTitular = !string.IsNullOrWhiteSpace(sucursalPago?.TitularPago);
+            var nombreSucursal = sucursalPago?.Nombre ?? _ficha.SucursalNombre;
 
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">Pago de Cuota</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">
+                        <i class="bi bi-building me-1"></i>Pago · Sucursal @nombreSucursal
+                    </span>
                     <h2 class="h4 fw-bold mb-0">@_ficha.Alumno.NombreCompleto</h2>
-                    <div class="small text-muted">DNI @_ficha.Alumno.Dni · Sucursal @_ficha.SucursalNombre</div>
+                    <div class="small text-muted">DNI @_ficha.Alumno.Dni</div>
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => _mostrarPago = false">
                     <i class="bi bi-arrow-left me-1"></i> Volver
@@ -115,70 +122,82 @@
             {
                 <div class="p-3 rounded-4 mb-3 d-flex justify-content-between align-items-center" style="background:#ECFDF5;border:1px solid #A7F3D0;">
                     <div>
-                        <div class="small text-success fw-semibold">Monto mensual de tu programa</div>
+                        <div class="small text-success fw-semibold">Monto mensual · @nombreSucursal</div>
                         <div class="small text-muted">@string.Join(" + ", _ficha.EstadoCuota.GruposEvaluados.Select(g => g.NombreGrupo))</div>
                     </div>
                     <div class="fs-3 fw-bold text-success">$@totalMensual.ToString("N0")</div>
                 </div>
             }
 
-            @if (!string.IsNullOrWhiteSpace(sucursalPago?.QrImagenDataUrl))
+            @if (tieneQr)
             {
                 <div class="text-center p-3 rounded-4 border bg-white mb-3">
-                    <div class="small fw-semibold text-muted mb-2">Escaneá este código QR con tu celular</div>
-                    <img src="@sucursalPago.QrImagenDataUrl" alt="Código QR de pago" style="max-width:240px;max-height:240px;object-fit:contain;" />
+                    <div class="small fw-semibold text-muted mb-2">Escaneá el QR de transferencia · @nombreSucursal</div>
+                    <img src="@sucursalPago!.QrImagenDataUrl" alt="Código QR de pago" style="max-width:240px;max-height:240px;object-fit:contain;" />
                 </div>
             }
 
-            <div class="p-3 rounded-4 border mb-3" style="background:var(--bg-canvas);">
-                @if (!string.IsNullOrWhiteSpace(sucursalPago?.AliasPago))
-                {
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                        <div>
-                            <div class="small text-muted">Alias para transferir</div>
-                            <div class="fs-4 fw-bold text-dark font-heading">@sucursalPago.AliasPago</div>
+            @if (tieneAlias || tieneCbu || tieneTitular)
+            {
+                <div class="payment-transfer-card mb-3">
+                    <div class="payment-transfer-header">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="payment-transfer-icon"><i class="bi bi-bank2"></i></span>
+                            <div>
+                                <div class="small text-uppercase fw-bold" style="letter-spacing:0.06em;opacity:0.85;">Transferencia bancaria</div>
+                                <div class="fw-bold">Sucursal @nombreSucursal</div>
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-soft-brand" @onclick='() => CopiarDatoAsync(sucursalPago.AliasPago, "Alias")'>
-                            <i class="bi bi-clipboard me-1"></i> Copiar Alias
-                        </button>
                     </div>
-                }
 
-                @if (!string.IsNullOrWhiteSpace(sucursalPago?.CbuPago))
-                {
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                        <div>
-                            <div class="small text-muted">CBU / CVU</div>
-                            <div class="fw-semibold text-dark">@sucursalPago.CbuPago</div>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => CopiarDatoAsync(sucursalPago.CbuPago, "CBU")'>
-                            <i class="bi bi-clipboard"></i>
-                        </button>
-                    </div>
-                }
+                    <div class="payment-transfer-body">
+                        @if (tieneAlias)
+                        {
+                            <div class="payment-alias-block">
+                                <div class="small text-muted mb-1">Alias</div>
+                                <div class="payment-alias-value">@sucursalPago!.AliasPago</div>
+                                <button type="button" class="btn btn-brand btn-sm mt-3" @onclick='() => CopiarDatoAsync(sucursalPago.AliasPago, "Alias")'>
+                                    <i class="bi bi-clipboard-check me-1"></i> Copiar Alias
+                                </button>
+                            </div>
+                        }
 
-                @if (!string.IsNullOrWhiteSpace(sucursalPago?.TitularPago))
-                {
-                    <div class="small text-muted mb-2">
-                        Titular: <strong class="text-dark">@sucursalPago.TitularPago</strong>
-                    </div>
-                }
+                        @if (tieneTitular)
+                        {
+                            <div class="payment-titular-block mt-3">
+                                <div class="small text-muted mb-1">A nombre de</div>
+                                <div class="payment-titular-value">@sucursalPago!.TitularPago</div>
+                            </div>
+                        }
 
-                @if (string.IsNullOrWhiteSpace(sucursalPago?.AliasPago) &&
-                     string.IsNullOrWhiteSpace(sucursalPago?.CbuPago) &&
-                     string.IsNullOrWhiteSpace(sucursalPago?.QrImagenDataUrl))
-                {
-                    <div class="small text-muted">
-                        Consultá el Alias o QR en recepción y luego tocá <strong>Informar Pago</strong> para enviarnos tu comprobante.
+                        @if (tieneCbu)
+                        {
+                            <div class="d-flex justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+                                <div>
+                                    <div class="small text-muted">CBU / CVU</div>
+                                    <div class="fw-semibold text-dark">@sucursalPago!.CbuPago</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => CopiarDatoAsync(sucursalPago.CbuPago, "CBU")'>
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(sucursalPago?.InstruccionesPago))
+                        {
+                            <div class="small text-muted mt-3 pt-3 border-top">
+                                <i class="bi bi-info-circle me-1 text-success"></i>@sucursalPago.InstruccionesPago
+                            </div>
+                        }
                     </div>
-                }
-                else if (!string.IsNullOrWhiteSpace(sucursalPago?.InstruccionesPago))
-                {
-                    <div class="small text-muted border-top pt-2 mt-2">
-                        <i class="bi bi-info-circle me-1 text-success"></i>@sucursalPago.InstruccionesPago
-                    </div>
-                }
-            </div>
+                </div>
+            }
+            else if (!tieneQr)
+            {
+                <div class="alert alert-warning rounded-4 mb-3">
+                    Todavía no hay datos de transferencia cargados para la sucursal <strong>@nombreSucursal</strong>. Consultá en recepción.
+                </div>
+            }
 
             @if (!string.IsNullOrWhiteSpace(_avisoCopia))
             {
@@ -687,10 +706,12 @@
         }
     }
 
-    private void AbrirPantallaPago()
+    private async Task AbrirPantallaPago()
     {
         _avisoCopia = null;
         _mostrarInformarPago = false;
+        // Refrescar sucursales para tomar Alias/Titular/QR actualizados por sucursal desde Drive
+        _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).OrderBy(s => s.Nombre).ToList();
         _mostrarPago = true;
     }
 

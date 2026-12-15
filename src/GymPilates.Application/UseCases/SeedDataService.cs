@@ -32,7 +32,10 @@ public sealed class SeedDataService(
                 Direccion = "Leandro N. Alem, Misiones",
                 Telefono = Sucursal.DefaultWhatsappContacto,
                 Activa = true,
+                AliasPago = "KontrollePilatesalem",
+                TitularPago = "Ricardo Ascona",
                 WhatsappContacto = Sucursal.DefaultWhatsappContacto,
+                InstruccionesPago = "Transferí al Alias de la sucursal Alem e informá tu pago por WhatsApp con tu Nombre y DNI.",
                 DiasAnticipacionPago = Sucursal.DefaultDiasAnticipacionPago
             };
             sucursalObera = new Sucursal
@@ -42,7 +45,10 @@ public sealed class SeedDataService(
                 Direccion = "Oberá, Misiones",
                 Telefono = Sucursal.DefaultWhatsappContacto,
                 Activa = true,
+                AliasPago = "Pilatesobera",
+                TitularPago = "Rosa Valeria Macarena",
                 WhatsappContacto = Sucursal.DefaultWhatsappContacto,
+                InstruccionesPago = "Transferí al Alias de la sucursal Obera e informá tu pago por WhatsApp con tu Nombre y DNI.",
                 DiasAnticipacionPago = Sucursal.DefaultDiasAnticipacionPago
             };
             await sucursalRepo.UpsertAsync(sucursalAlem);
