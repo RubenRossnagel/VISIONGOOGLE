@@ -109,7 +109,22 @@
                                     }
                                 </td>
                                 <td class="small fw-semibold">
-                                    @(f.EstadoCuota.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "-")
+                                    @if (f.EstadoCuota.ProximoVencimiento.HasValue)
+                                    {
+                                        var dias = f.EstadoCuota.ProximoVencimiento.Value.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber;
+                                        <div>@f.EstadoCuota.ProximoVencimiento.Value.ToString("dd/MM/yyyy")</div>
+                                        <div class="small @(dias < 0 ? "text-danger" : dias <= 7 ? "text-warning-emphasis" : "text-success")">
+                                            @(dias < 0
+                                                ? $"Vencido hace {Math.Abs(dias)}d"
+                                                : dias == 0
+                                                    ? "Vence hoy"
+                                                    : $"En {dias} {(dias == 1 ? "día" : "días")}")
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Sin pagos</span>
+                                    }
                                 </td>
                                 <td class="text-end text-nowrap">
                                     @if (AuthService.EsAdmin)
@@ -171,6 +186,9 @@
         .Where(f => string.IsNullOrWhiteSpace(_filtroTexto) ||
                     f.Alumno.Dni.Contains(_filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase) ||
                     f.Alumno.NombreCompleto.Contains(_filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase))
+        .OrderBy(f => f.EstadoCuota.ProximoVencimiento.HasValue ? 0 : 1)
+        .ThenBy(f => f.EstadoCuota.ProximoVencimiento ?? DateOnly.MaxValue)
+        .ThenBy(f => f.Alumno.Apellido)
         .ToList();
 
     protected override async Task OnInitializedAsync()

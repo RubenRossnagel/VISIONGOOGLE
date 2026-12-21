@@ -254,8 +254,35 @@
             </div>
 
             <div class="mt-4">
+                <div class="p-3 rounded-4 border mb-3" style="background:var(--bg-canvas);">
+                    <div class="small fw-bold text-success mb-2">
+                        <i class="bi bi-calendar-event me-1"></i>Elegí una fecha y horario para asignar tu grupo automáticamente
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Fecha de inicio / día preferido</label>
+                            <input type="date" class="form-control" value="@_altaFechaPreferida.ToString("yyyy-MM-dd")" @onchange="CambiarFechaPreferida" />
+                            <div class="small text-muted mt-1">Día: <strong>@ObtenerDiaSemana(_altaFechaPreferida).ToNombreLargo()</strong></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Horario disponible</label>
+                            <select class="form-select" value="@_altaHorarioSeleccionado" @onchange="CambiarHorarioPreferido">
+                                <option value="">Seleccioná un horario...</option>
+                                @foreach (var slot in HorariosDisponiblesParaFecha)
+                                {
+                                    <option value="@slot.HoraTexto">@slot.HoraTexto hs (@slot.NombreGrupo)</option>
+                                }
+                            </select>
+                            @if (HorariosDisponiblesParaFecha.Count == 0)
+                            {
+                                <div class="small text-warning-emphasis mt-1">No hay clases ese día (Lunes a Viernes).</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
                 <label class="form-label small fw-semibold d-block mb-2">
-                    <i class="bi bi-calendar2-week me-1 text-success"></i>Seleccioná tu programa / grupo *
+                    <i class="bi bi-calendar2-week me-1 text-success"></i>Programa / grupo asignado *
                 </label>
 
                 @if (GruposDisponiblesAlta.Count == 0)
@@ -527,6 +554,70 @@
     private string _altaTelefono = string.Empty;
     private string _altaEmail = string.Empty;
     private HashSet<string> _altaGrupoIds = [];
+    private DateOnly _altaFechaPreferida = ObtenerProximoDiaHabil();
+    private string _altaHorarioSeleccionado = string.Empty;
+
+    private sealed record HorarioSlot(string HoraTexto, string GrupoId, string NombreGrupo);
+
+    private static DateOnly ObtenerProximoDiaHabil()
+    {
+        var d = DateOnly.FromDateTime(DateTime.Today);
+        while (d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            d = d.AddDays(1);
+        return d;
+    }
+
+    private static DiaSemana ObtenerDiaSemana(DateOnly fecha) => fecha.DayOfWeek switch
+    {
+        DayOfWeek.Monday => DiaSemana.Lunes,
+        DayOfWeek.Tuesday => DiaSemana.Martes,
+        DayOfWeek.Wednesday => DiaSemana.Miercoles,
+        DayOfWeek.Thursday => DiaSemana.Jueves,
+        DayOfWeek.Friday => DiaSemana.Viernes,
+        DayOfWeek.Saturday => DiaSemana.Sabado,
+        _ => DiaSemana.Domingo
+    };
+
+    private List<HorarioSlot> HorariosDisponiblesParaFecha
+    {
+        get
+        {
+            var dia = ObtenerDiaSemana(_altaFechaPreferida);
+            var slots = new List<HorarioSlot>();
+            foreach (var g in GruposDisponiblesAlta.Where(x => x.Dias.Contains(dia)))
+            {
+                if (!TimeOnly.TryParse(g.HoraInicio, out var inicio) || !TimeOnly.TryParse(g.HoraFin, out var fin))
+                    continue;
+
+                var h = inicio;
+                while (h < fin)
+                {
+                    slots.Add(new HorarioSlot(h.ToString("HH:mm"), g.Id, g.Nombre));
+                    h = h.AddHours(1);
+                }
+            }
+            return slots.OrderBy(s => s.HoraTexto).ToList();
+        }
+    }
+
+    private void CambiarFechaPreferida(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var nuevaFecha))
+        {
+            _altaFechaPreferida = nuevaFecha;
+            _altaHorarioSeleccionado = string.Empty;
+        }
+    }
+
+    private void CambiarHorarioPreferido(ChangeEventArgs e)
+    {
+        _altaHorarioSeleccionado = e.Value?.ToString() ?? string.Empty;
+        var slot = HorariosDisponiblesParaFecha.FirstOrDefault(s => s.HoraTexto == _altaHorarioSeleccionado);
+        if (slot is not null)
+        {
+            _altaGrupoIds = [slot.GrupoId];
+        }
+    }
 
     private Sucursal? SucursalActual => _sucursales.FirstOrDefault(s => s.Id == _sucursalSeleccionadaId);
 
