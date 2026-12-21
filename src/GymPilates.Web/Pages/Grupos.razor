@@ -2,7 +2,9 @@
 @inject IGrupoRepository GrupoRepo
 @inject ISucursalRepository SucursalRepo
 @inject IInscripcionRepository InscripcionRepo
+@inject AtencionRapidaDniService AtencionService
 @inject IAuthService AuthService
+@inject NavigationManager Nav
 @implements IDisposable
 
 <PageTitle>Grupos y Precios · Kontrolle Pilates</PageTitle>
@@ -100,10 +102,28 @@
         </div>
     }
 
-    <div class="row g-3">
-        @foreach (var g in _grupos)
+    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+        <span class="small fw-semibold text-muted me-1"><i class="bi bi-funnel me-1"></i>Ver por día:</span>
+        <button type="button" class="day-chip @(_filtroDia is null ? "selected" : "")" @onclick="() => _filtroDia = null">
+            Todos
+        </button>
+        @foreach (var dia in new[] { DiaSemana.Lunes, DiaSemana.Martes, DiaSemana.Miercoles, DiaSemana.Jueves, DiaSemana.Viernes, DiaSemana.Sabado })
         {
-            var cantInscriptos = _inscriptosPorGrupo.GetValueOrDefault(g.Id, 0);
+            <button type="button" class="day-chip @(_filtroDia == dia ? "selected" : "")" @onclick="() => _filtroDia = dia">
+                @dia.ToNombreLargo()
+            </button>
+        }
+    </div>
+
+    <div class="row g-3">
+        @foreach (var g in GruposFiltrados)
+        {
+            var alumnosGrupo = _alumnosPorGrupo.GetValueOrDefault(g.Id, []);
+            var cantInscriptos = alumnosGrupo.Count;
+            var diasAnt = ObtenerDiasAnticipacion(g.SucursalId);
+            var cantPorVencer = alumnosGrupo.Count(a => a.EstaAlDia && a.DiasRestantes.HasValue && a.DiasRestantes.Value <= diasAnt);
+            var cantImpagos = alumnosGrupo.Count(a => !a.EstaAlDia);
+
             <div class="col-md-6 col-xl-4">
                 <div class="pilates-card h-100 d-flex flex-column justify-content-between" style="border-top:4px solid @g.ColorHex;">
                     <div>
@@ -126,6 +146,65 @@
                             <div class="small fw-semibold"><i class="bi bi-calendar3 me-1 text-success"></i>@g.FormatearDias()</div>
                             <div class="small text-muted"><i class="bi bi-clock me-1"></i>@g.HoraInicio a @g.HoraFin hs</div>
                         </div>
+
+                        @if (cantImpagos > 0 || cantPorVencer > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                @if (cantImpagos > 0)
+                                {
+                                    <span class="badge bg-danger">
+                                        <i class="bi bi-exclamation-octagon me-1"></i>@cantImpagos impaga(s)
+                                    </span>
+                                }
+                                @if (cantPorVencer > 0)
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>@cantPorVencer por vencer
+                                    </span>
+                                }
+                            </div>
+                        }
+
+                        @if (alumnosGrupo.Count > 0)
+                        {
+                            <div class="d-flex flex-column gap-1 mb-3" style="max-height:220px;overflow-y:auto;">
+                                @foreach (var al in alumnosGrupo)
+                                {
+                                    var esImpago = !al.EstaAlDia;
+                                    var esPorVencer = al.EstaAlDia && al.DiasRestantes.HasValue && al.DiasRestantes.Value <= diasAnt;
+                                    var rowClass = esImpago
+                                        ? "bg-danger-subtle border-danger text-danger-emphasis"
+                                        : esPorVencer
+                                            ? "bg-warning-subtle border-warning text-warning-emphasis"
+                                            : "bg-light border text-dark";
+
+                                    <button type="button"
+                                            class="text-start p-2 rounded-3 border d-flex justify-content-between align-items-center gap-2 @rowClass"
+                                            style="cursor:pointer;font-size:0.82rem;"
+                                            @onclick='() => Nav.NavigateTo($"?dni={Uri.EscapeDataString(al.Dni)}")'
+                                            title="Abrir ficha del alumno">
+                                        <div class="text-truncate">
+                                            <span class="fw-bold">@al.NombreCompleto</span>
+                                            <span class="opacity-75 ms-1">(@al.Dni)</span>
+                                        </div>
+                                        <span class="badge flex-shrink-0 @(esImpago ? "bg-danger" : esPorVencer ? "bg-warning text-dark" : "bg-success")">
+                                            @if (esImpago)
+                                            {
+                                                @("Impaga")
+                                            }
+                                            else if (esPorVencer)
+                                            {
+                                                @(al.DiasRestantes == 0 ? "Vence hoy" : $"Por vencer ({al.DiasRestantes}d)")
+                                            }
+                                            else
+                                            {
+                                                @(al.DiasRestantes.HasValue ? $"Al día ({al.DiasRestantes}d)" : "Al día")
+                                            }
+                                        </span>
+                                    </button>
+                                }
+                            </div>
+                        }
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
@@ -158,7 +237,14 @@
 
     private List<Grupo> _grupos = [];
     private List<Sucursal> _sucursales = [];
-    private Dictionary<string, int> _inscriptosPorGrupo = [];
+    private Dictionary<string, List<AlumnoEnGrupoItem>> _alumnosPorGrupo = [];
+    private DiaSemana? _filtroDia;
+
+    private sealed record AlumnoEnGrupoItem(string Dni, string NombreCompleto, bool EstaAlDia, int? DiasRestantes);
+
+    private List<Grupo> GruposFiltrados => _filtroDia is null
+        ? _grupos
+        : _grupos.Where(g => g.Dias.Contains(_filtroDia.Value)).ToList();
 
     private Grupo? _editando;
     private bool _esNuevo;
@@ -182,14 +268,46 @@
         if (!AuthService.EstaAutenticado) return;
         _sucursales = (await SucursalRepo.GetAllAsync()).Where(s => s.Activa).ToList();
         _grupos = (await GrupoRepo.GetAllAsync(AuthService.SucursalActivaId))
-            .OrderBy(g => g.Nombre)
+            .OrderBy(g => g.HoraInicio)
+            .ThenBy(g => g.Nombre)
             .ToList();
 
-        var ins = await InscripcionRepo.GetAllAsync();
-        _inscriptosPorGrupo = ins.Where(i => i.Activa)
-            .GroupBy(i => i.GrupoId)
-            .ToDictionary(g => g.Key, g => g.Count());
+        var fichas = await AtencionService.ListarFichasAsync(AuthService.SucursalActivaId);
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        var mapa = new Dictionary<string, List<AlumnoEnGrupoItem>>();
+
+        foreach (var f in fichas)
+        {
+            foreach (var ge in f.EstadoCuota.GruposEvaluados)
+            {
+                int? dias = ge.FechaVencimiento.HasValue
+                    ? ge.FechaVencimiento.Value.DayNumber - hoy.DayNumber
+                    : null;
+
+                var item = new AlumnoEnGrupoItem(f.Alumno.Dni, f.Alumno.NombreCompleto, ge.EstaAlDia, dias);
+                if (!mapa.TryGetValue(ge.GrupoId, out var lista))
+                {
+                    lista = [];
+                    mapa[ge.GrupoId] = lista;
+                }
+                lista.Add(item);
+            }
+        }
+
+        foreach (var key in mapa.Keys.ToList())
+        {
+            mapa[key] = mapa[key]
+                .OrderBy(a => a.EstaAlDia ? 1 : 0)
+                .ThenBy(a => a.DiasRestantes ?? int.MaxValue)
+                .ThenBy(a => a.NombreCompleto)
+                .ToList();
+        }
+
+        _alumnosPorGrupo = mapa;
     }
+
+    private int ObtenerDiasAnticipacion(string sucursalId) =>
+        _sucursales.FirstOrDefault(s => s.Id == sucursalId)?.DiasAnticipacionPago ?? Sucursal.DefaultDiasAnticipacionPago;
 
     private void NuevoGrupo()
     {
